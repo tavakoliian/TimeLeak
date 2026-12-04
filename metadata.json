@@ -1,0 +1,6 @@
+{
+  "name": "نمای کار — مدیریت پروژه و بردها",
+  "description": "نرم‌افزار مدیریت پروژه و دسته‌بندی بردهای کاری با قابلیت ثبت کارها، نمایش آمار انجام‌شده و یادداشت‌های اختصاصی هر برد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
