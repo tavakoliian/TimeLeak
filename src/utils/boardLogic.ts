@@ -419,6 +419,63 @@ export function deleteBoardNote(state: WorkspaceState, boardId: string, noteId: 
   };
 }
 
+export function reorderCategories(
+  state: WorkspaceState,
+  fromCategoryId: string,
+  toCategoryId: string
+): WorkspaceState {
+  if (fromCategoryId === toCategoryId) return state;
+  const fromIndex = state.categories.findIndex((c) => c.id === fromCategoryId);
+  const toIndex = state.categories.findIndex((c) => c.id === toCategoryId);
+  if (fromIndex === -1 || toIndex === -1) return state;
+
+  const nextCategories = [...state.categories];
+  const [moved] = nextCategories.splice(fromIndex, 1);
+  nextCategories.splice(toIndex, 0, moved);
+
+  return {
+    ...state,
+    categories: nextCategories,
+  };
+}
+
+export function reorderBoardsInCategory(
+  state: WorkspaceState,
+  categoryId: string,
+  fromBoardId: string,
+  toBoardId: string
+): WorkspaceState {
+  if (fromBoardId === toBoardId) return state;
+
+  const categoryBoardIndices: number[] = [];
+  const categoryBoards: Board[] = [];
+  for (let i = 0; i < state.boards.length; i++) {
+    const board = state.boards[i];
+    if (board.categoryId === categoryId) {
+      categoryBoardIndices.push(i);
+      categoryBoards.push(board);
+    }
+  }
+
+  const fromPos = categoryBoards.findIndex((b) => b.id === fromBoardId);
+  const toPos = categoryBoards.findIndex((b) => b.id === toBoardId);
+  if (fromPos === -1 || toPos === -1) return state;
+
+  const reorderedCategoryBoards = [...categoryBoards];
+  const [moved] = reorderedCategoryBoards.splice(fromPos, 1);
+  reorderedCategoryBoards.splice(toPos, 0, moved);
+
+  const nextBoards = [...state.boards];
+  for (let i = 0; i < categoryBoardIndices.length; i++) {
+    nextBoards[categoryBoardIndices[i]] = reorderedCategoryBoards[i];
+  }
+
+  return {
+    ...state,
+    boards: nextBoards,
+  };
+}
+
 export function createInitialWorkspaceState(): WorkspaceState {
   return {
     columnCount: 2,

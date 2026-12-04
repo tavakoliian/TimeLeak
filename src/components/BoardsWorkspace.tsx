@@ -1,7 +1,8 @@
-import { memo, useMemo, useState } from 'react';
-import { ArrowRight, FolderPlus, Plus, Search } from 'lucide-react';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { ArrowRight, FolderPlus, GripVertical, Plus, Search } from 'lucide-react';
 import { Board, Category, TaskPriority } from '../types/board';
 import { getCategoryCounts, toPersianDigits } from '../utils/boardLogic';
+import { useDragReorder } from '../utils/useDragReorder';
 import { BoardCard } from './BoardCard';
 import { ProjectIconBadge } from './ProjectIconBadge';
 
@@ -13,6 +14,7 @@ interface BoardsWorkspaceProps {
   onEditBoard: (board: Board) => void;
   onDeleteBoard: (board: Board) => void;
   onOpenNotes: (board: Board) => void;
+  onReorderBoards: (categoryId: string, fromBoardId: string, toBoardId: string) => void;
   onSortTasks: (boardId: string) => void;
   onAddTask: (
     boardId: string,
@@ -39,6 +41,7 @@ export const BoardsWorkspace = memo(function BoardsWorkspace({
   onEditBoard,
   onDeleteBoard,
   onOpenNotes,
+  onReorderBoards,
   onSortTasks,
   onAddTask,
   onToggleTask,
@@ -60,6 +63,27 @@ export const BoardsWorkspace = memo(function BoardsWorkspace({
         board.tasks.some((t) => t.title.toLowerCase().includes(q))
     );
   }, [boards, searchQuery]);
+
+  const canReorder = filteredBoards.length > 1;
+
+  const handleReorder = useCallback(
+    (fromBoardId: string, toBoardId: string) => {
+      onReorderBoards(category.id, fromBoardId, toBoardId);
+    },
+    [category.id, onReorderBoards]
+  );
+
+  const {
+    draggingId,
+    draggingLabel,
+    overId,
+    ghostRef,
+    handleItemPointerDown,
+    handleItemClickCapture,
+  } = useDragReorder({
+    onReorder: handleReorder,
+    disabled: !canReorder,
+  });
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F3F5F8]">
@@ -170,6 +194,11 @@ export const BoardsWorkspace = memo(function BoardsWorkspace({
                 key={board.id}
                 board={board}
                 searchQuery={searchQuery}
+                canReorder={canReorder}
+                isDragging={draggingId === board.id}
+                isDropTarget={overId === board.id && draggingId !== board.id}
+                onCardPointerDown={handleItemPointerDown}
+                onCardClickCapture={handleItemClickCapture}
                 onEditBoard={onEditBoard}
                 onDeleteBoard={onDeleteBoard}
                 onOpenNotes={onOpenNotes}
@@ -183,6 +212,17 @@ export const BoardsWorkspace = memo(function BoardsWorkspace({
           </div>
         )}
       </main>
+
+      {draggingId && (
+        <div
+          ref={ghostRef}
+          aria-hidden="true"
+          className="fixed top-0 left-0 z-50 pointer-events-none flex items-center gap-2 px-3 py-2 rounded-xl bg-[#131B2E] text-white text-xs font-semibold shadow-xl border border-slate-700/80 max-w-[220px]"
+        >
+          <GripVertical className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+          <span className="truncate">{draggingLabel}</span>
+        </div>
+      )}
     </div>
   );
 });

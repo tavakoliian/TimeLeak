@@ -10,6 +10,8 @@ import {
   deleteBoardNote,
   deleteCategory,
   deleteTask,
+  reorderBoardsInCategory,
+  reorderCategories,
   sortBoardTasks,
   toggleTask,
   updateBoard,
@@ -635,6 +637,22 @@ export default function App() {
     []
   );
 
+  const handleReorderCategories = useCallback(
+    (fromCategoryId: string, toCategoryId: string) => {
+      setWorkspace((prev) => reorderCategories(prev, fromCategoryId, toCategoryId));
+    },
+    []
+  );
+
+  const handleReorderBoards = useCallback(
+    (categoryId: string, fromBoardId: string, toBoardId: string) => {
+      setWorkspace((prev) =>
+        reorderBoardsInCategory(prev, categoryId, fromBoardId, toBoardId)
+      );
+    },
+    []
+  );
+
   return (
     <>
       {isTimerOpen ? (
@@ -661,6 +679,7 @@ export default function App() {
           onEditBoard={handleEditBoard}
           onDeleteBoard={handleDeleteBoard}
           onOpenNotes={handleOpenNotes}
+          onReorderBoards={handleReorderBoards}
           onSortTasks={handleSortTasks}
           onAddTask={handleAddTask}
           onToggleTask={handleToggleTask}
@@ -676,6 +695,7 @@ export default function App() {
           onOpenCreateCategory={handleOpenCreateCategory}
           onEditCategory={handleEditCategory}
           onDeleteCategory={handleDeleteCategory}
+          onReorderCategories={handleReorderCategories}
           onOpenTimer={handleOpenTimer}
         />
       )}

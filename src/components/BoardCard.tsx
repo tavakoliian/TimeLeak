@@ -2,6 +2,7 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   Check,
+  GripVertical,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -21,6 +22,15 @@ import { ProjectIconBadge } from './ProjectIconBadge';
 interface BoardCardProps {
   board: Board;
   searchQuery?: string;
+  canReorder?: boolean;
+  isDragging?: boolean;
+  isDropTarget?: boolean;
+  onCardPointerDown?: (
+    boardId: string,
+    boardName: string,
+    e: React.PointerEvent<HTMLElement>
+  ) => void;
+  onCardClickCapture?: (e: React.MouseEvent<HTMLElement>) => void;
   onEditBoard: (board: Board) => void;
   onDeleteBoard: (board: Board) => void;
   onOpenNotes: (board: Board) => void;
@@ -57,6 +67,11 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
 export const BoardCard = memo(function BoardCard({
   board,
   searchQuery = '',
+  canReorder = false,
+  isDragging = false,
+  isDropTarget = false,
+  onCardPointerDown,
+  onCardClickCapture,
   onEditBoard,
   onDeleteBoard,
   onOpenNotes,
@@ -134,12 +149,36 @@ export const BoardCard = memo(function BoardCard({
   return (
     <article
       data-testid={`board-card-${board.id}`}
-      className="bg-white border border-slate-200/90 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col overflow-hidden transition-shadow hover:shadow-[0_4px_14px_rgba(15,23,42,0.06)]"
+      data-reorder-id={board.id}
+      onPointerDown={
+        onCardPointerDown ? (e) => onCardPointerDown(board.id, board.name, e) : undefined
+      }
+      onClickCapture={onCardClickCapture}
+      className={`bg-white rounded-2xl flex flex-col overflow-hidden transition-all ${
+        isDragging
+          ? 'opacity-50 scale-[0.985] border border-dashed border-slate-400 shadow-none'
+          : isDropTarget
+            ? 'border border-blue-400 ring-2 ring-blue-500/80 bg-blue-50/20 shadow-[0_8px_24px_rgba(37,99,235,0.12)]'
+            : 'border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-[0_4px_14px_rgba(15,23,42,0.06)]'
+      }`}
     >
       {/* Card Header: Right = Icon + Name + Red/Green Counts | Middle = Note | Left = Menu */}
-      <div className="px-3.5 py-2.5 border-b border-slate-100 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-white">
+      <div
+        className={`px-3.5 py-2.5 border-b border-slate-100 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-white ${
+          canReorder ? 'cursor-grab active:cursor-grabbing' : ''
+        }`}
+      >
         {/* Right Zone: Icon + Name + Counts */}
         <div className="flex items-center gap-1.5 min-w-0 justify-start">
+          {canReorder && (
+            <span
+              className="text-slate-300 hover:text-slate-500 transition-colors shrink-0 touch-none"
+              aria-hidden="true"
+              title="برای جابجایی بکشید"
+            >
+              <GripVertical className="w-3.5 h-3.5" />
+            </span>
+          )}
           <ProjectIconBadge color={board.color} icon={board.icon} size="sm" />
           <h2 className="text-[14px] font-bold text-slate-800 truncate" title={board.name}>
             {board.name}

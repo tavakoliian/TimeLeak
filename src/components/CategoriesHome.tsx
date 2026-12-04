@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Check,
   FolderKanban,
+  GripVertical,
   Layers,
   Pencil,
   Plus,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Board, Category } from '../types/board';
 import { getBoardCounts, toPersianDigits } from '../utils/boardLogic';
+import { useDragReorder } from '../utils/useDragReorder';
 import { ProjectIconBadge } from './ProjectIconBadge';
 
 interface CategoriesHomeProps {
@@ -21,6 +23,7 @@ interface CategoriesHomeProps {
   onOpenCreateCategory: () => void;
   onEditCategory: (category: Category) => void;
   onDeleteCategory: (category: Category) => void;
+  onReorderCategories: (fromCategoryId: string, toCategoryId: string) => void;
   onOpenTimer: () => void;
 }
 
@@ -32,8 +35,17 @@ export const CategoriesHome = memo(function CategoriesHome({
   onOpenCreateCategory,
   onEditCategory,
   onDeleteCategory,
+  onReorderCategories,
   onOpenTimer,
 }: CategoriesHomeProps) {
+  const canReorder = categories.length > 1;
+  const { draggingId, draggingLabel, overId, ghostRef, getItemProps } =
+    useDragReorder({
+      onReorder: onReorderCategories,
+      ignoreInteractiveSelector: 'input, textarea, select, [data-no-drag="true"]',
+      disabled: !canReorder,
+    });
+
   const { totalCompleted, totalPending, categoryDataMap } = useMemo(() => {
     let completedSum = 0;
     let pendingSum = 0;
@@ -159,33 +171,57 @@ export const CategoriesHome = memo(function CategoriesHome({
                 pending: entry?.pending ?? 0,
               };
 
+              const isDragging = draggingId === category.id;
+              const isDropTarget = overId === category.id && draggingId !== category.id;
+
               return (
                 <article
                   key={category.id}
                   data-testid={`category-card-${category.id}`}
-                  className="group bg-white border border-slate-200/90 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-[0_6px_18px_rgba(15,23,42,0.06)] hover:border-slate-300 transition-all flex flex-col justify-between overflow-hidden"
+                  {...getItemProps(category.id, category.name)}
+                  className={`group bg-white rounded-2xl transition-all flex flex-col justify-between overflow-hidden ${
+                    canReorder ? 'cursor-grab active:cursor-grabbing' : ''
+                  } ${
+                    isDragging
+                      ? 'opacity-50 scale-[0.98] border border-dashed border-slate-400 shadow-none'
+                      : isDropTarget
+                        ? 'border border-blue-400 ring-2 ring-blue-500/80 bg-blue-50/20 shadow-[0_8px_24px_rgba(37,99,235,0.12)]'
+                        : 'border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-[0_6px_18px_rgba(15,23,42,0.06)] hover:border-slate-300'
+                  }`}
                 >
                   <div className="p-5 pb-4">
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <button
-                        type="button"
-                        onClick={() => onSelectCategory(category.id)}
-                        className="flex items-center gap-3 text-right min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded-xl"
-                      >
-                        <ProjectIconBadge color={category.color} icon={category.icon} size="lg" />
-                        <div className="min-w-0">
-                          <h2 className="text-base font-bold text-slate-900 truncate group-hover:text-blue-700 transition-colors">
-                            {category.name}
-                          </h2>
-                          <span className="text-xs text-slate-500 tabular-nums">
-                            {toPersianDigits(stats.boardCount)} برد / پروژه
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                        {canReorder && (
+                          <span
+                            className="p-0.5 text-slate-300 group-hover:text-slate-400 transition-colors shrink-0 touch-none"
+                            aria-hidden="true"
+                            title="برای جابجایی بکشید"
+                          >
+                            <GripVertical className="w-4 h-4" />
                           </span>
-                        </div>
-                      </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onSelectCategory(category.id)}
+                          className="flex items-center gap-3 text-right min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded-xl"
+                        >
+                          <ProjectIconBadge color={category.color} icon={category.icon} size="lg" />
+                          <div className="min-w-0">
+                            <h2 className="text-base font-bold text-slate-900 truncate group-hover:text-blue-700 transition-colors">
+                              {category.name}
+                            </h2>
+                            <span className="text-xs text-slate-500 tabular-nums">
+                              {toPersianDigits(stats.boardCount)} برد / پروژه
+                            </span>
+                          </div>
+                        </button>
+                      </div>
 
                       <div className="flex items-center gap-0.5 shrink-0">
                         <button
                           type="button"
+                          data-no-drag="true"
                           onClick={() => onEditCategory(category)}
                           aria-label={`ویرایش دسته‌بندی ${category.name}`}
                           title="ویرایش دسته‌بندی"
@@ -195,6 +231,7 @@ export const CategoriesHome = memo(function CategoriesHome({
                         </button>
                         <button
                           type="button"
+                          data-no-drag="true"
                           onClick={() => onDeleteCategory(category)}
                           aria-label={`حذف دسته‌بندی ${category.name}`}
                           title="حذف دسته‌بندی"
@@ -243,6 +280,7 @@ export const CategoriesHome = memo(function CategoriesHome({
 
                     <button
                       type="button"
+                      data-no-drag="true"
                       onClick={() => onSelectCategory(category.id)}
                       aria-label={`ورود به دسته‌بندی ${category.name}`}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 hover:text-blue-700 transition-colors shrink-0"
@@ -257,6 +295,17 @@ export const CategoriesHome = memo(function CategoriesHome({
           </div>
         )}
       </main>
+
+      {draggingId && (
+        <div
+          ref={ghostRef}
+          aria-hidden="true"
+          className="fixed top-0 left-0 z-50 pointer-events-none flex items-center gap-2 px-3 py-2 rounded-xl bg-[#131B2E] text-white text-xs font-semibold shadow-xl border border-slate-700/80 max-w-[220px]"
+        >
+          <GripVertical className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+          <span className="truncate">{draggingLabel}</span>
+        </div>
+      )}
     </div>
   );
 });
