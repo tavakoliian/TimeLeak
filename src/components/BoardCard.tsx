@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   Check,
@@ -54,7 +54,7 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
   high: 'فوری',
 };
 
-export function BoardCard({
+export const BoardCard = memo(function BoardCard({
   board,
   searchQuery = '',
   onEditBoard,
@@ -92,9 +92,12 @@ export function BoardCard({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [menuOpen]);
 
-  const counts = getBoardCounts(board);
+  const counts = useMemo(() => getBoardCounts(board), [board]);
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const visibleTasks = filterBoardTasks(board.tasks, taskView, searchQuery);
+  const visibleTasks = useMemo(
+    () => filterBoardTasks(board.tasks, taskView, searchQuery),
+    [board.tasks, taskView, searchQuery]
+  );
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -516,4 +519,4 @@ export function BoardCard({
       </div>
     </article>
   );
-}
+});

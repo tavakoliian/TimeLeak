@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ArrowRight, FolderPlus, Plus, Search } from 'lucide-react';
 import { Board, Category, TaskPriority } from '../types/board';
 import { getCategoryCounts, toPersianDigits } from '../utils/boardLogic';
@@ -31,7 +31,7 @@ interface BoardsWorkspaceProps {
   onDeleteTask: (boardId: string, taskId: string) => void;
 }
 
-export function BoardsWorkspace({
+export const BoardsWorkspace = memo(function BoardsWorkspace({
   category,
   boards,
   onBackToCategories,
@@ -46,17 +46,20 @@ export function BoardsWorkspace({
   onDeleteTask,
 }: BoardsWorkspaceProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const categoryStats = getCategoryCounts(category.id, boards);
+  const categoryStats = useMemo(
+    () => getCategoryCounts(category.id, boards),
+    [category.id, boards]
+  );
 
-  const filteredBoards = searchQuery.trim()
-    ? boards.filter((board) => {
-        const q = searchQuery.trim().toLowerCase();
-        return (
-          board.name.toLowerCase().includes(q) ||
-          board.tasks.some((t) => t.title.toLowerCase().includes(q))
-        );
-      })
-    : boards;
+  const filteredBoards = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return boards;
+    return boards.filter(
+      (board) =>
+        board.name.toLowerCase().includes(q) ||
+        board.tasks.some((t) => t.title.toLowerCase().includes(q))
+    );
+  }, [boards, searchQuery]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F3F5F8]">
@@ -182,4 +185,4 @@ export function BoardsWorkspace({
       </main>
     </div>
   );
-}
+});

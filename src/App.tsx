@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board, Category, ColorTheme, IconKey, TaskPriority, WorkspaceState } from './types/board';
 import { FocusSession } from './types/timer';
 import {
@@ -18,8 +18,10 @@ import {
   updateTask,
 } from './utils/boardLogic';
 import {
+  loadActiveTimerState,
   loadFocusSessions,
   loadWorkspaceState,
+  saveActiveTimerState,
   saveFocusSessions,
   saveWorkspaceState,
 } from './utils/storage';
@@ -56,6 +58,9 @@ function playCompletionChime() {
       osc.start(startAt);
       osc.stop(startAt + 0.42);
     });
+    window.setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 900);
   } catch {
     // Ignore audio errors if autoplay blocked
   }
@@ -90,11 +95,16 @@ const INITIAL_TIMER_STATE: ActiveTimerState = {
 
 export default function App() {
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => loadWorkspaceState());
+  const workspaceRef = useRef<WorkspaceState>(workspace);
+  workspaceRef.current = workspace;
+
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>(() => loadFocusSessions());
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [isTimerOpen, setIsTimerOpen] = useState(false);
 
-  const [timerState, setTimerState] = useState<ActiveTimerState>(INITIAL_TIMER_STATE);
+  const [timerState, setTimerState] = useState<ActiveTimerState>(() =>
+    loadActiveTimerState(INITIAL_TIMER_STATE)
+  );
   const timerStateRef = useRef<ActiveTimerState>(timerState);
   timerStateRef.current = timerState;
   const [completionNotice, setCompletionNotice] = useState<string | null>(null);
@@ -131,30 +141,65 @@ export default function App() {
     saveFocusSessions(focusSessions);
   }, [focusSessions]);
 
-  // Countdown tick effect
+  // Persist active/paused timer state without writing on every 1s remainingSeconds tick
+  useEffect(() => {
+    saveActiveTimerState(timerStateRef.current);
+  }, [
+    timerState.status,
+    timerState.inputHours,
+    timerState.inputMinutes,
+    timerState.inputSeconds,
+    timerState.plannedSeconds,
+    timerState.startedAtMs,
+    timerState.accumulatedFocusedMs,
+    timerState.lastResumeMs,
+    timerState.focusedSegments,
+    timerState.currentSegmentStartMs,
+    timerState.label,
+  ]);
+
+  // Adaptive countdown timer:
+  // - Ticks 1/sec aligned to second boundaries ONLY when TimerPage is open and tab is visible
+  // - When TimerPage is closed or tab is hidden, schedules a single completion timeout (0 idle wakeups)
   useEffect(() => {
     if (timerState.status !== 'running' || timerState.lastResumeMs === null) {
       return;
     }
 
-    const intervalId = window.setInterval(() => {
+    let timeoutId: number | null = null;
+    let cancelled = false;
+
+    const tick = () => {
+      if (cancelled) return;
       const current = timerStateRef.current;
       if (current.status !== 'running' || current.lastResumeMs === null) return;
 
       const now = Date.now();
       const totalFocusedMs = current.accumulatedFocusedMs + (now - current.lastResumeMs);
+      const remainingMs = current.plannedSeconds * 1000 - totalFocusedMs;
       const remaining = Math.max(0, current.plannedSeconds - Math.floor(totalFocusedMs / 1000));
 
-      if (remaining <= 0) {
+      if (remaining <= 0 || remainingMs <= 0) {
+        const remainingAtSegmentStartMs = Math.max(
+          0,
+          current.plannedSeconds * 1000 - current.accumulatedFocusedMs
+        );
         const segmentsToSave: [number, number][] = [...current.focusedSegments];
         if (current.currentSegmentStartMs !== null) {
+          const exactCompletionMs = Math.min(
+            now,
+            current.currentSegmentStartMs + remainingAtSegmentStartMs
+          );
           segmentsToSave.push([
             current.currentSegmentStartMs,
-            Math.max(current.currentSegmentStartMs + 1000, now),
+            Math.max(current.currentSegmentStartMs + 1000, exactCompletionMs),
           ]);
         } else if (segmentsToSave.length === 0) {
           const fallbackStart = current.startedAtMs ?? now - current.plannedSeconds * 1000;
-          segmentsToSave.push([fallbackStart, Math.max(fallbackStart + 1000, now)]);
+          segmentsToSave.push([
+            fallbackStart,
+            Math.max(fallbackStart + 1000, fallbackStart + current.plannedSeconds * 1000),
+          ]);
         }
 
         setFocusSessions((oldSessions) => {
@@ -191,7 +236,8 @@ export default function App() {
         return;
       }
 
-      if (remaining !== current.remainingSeconds) {
+      const isVisible = typeof document === 'undefined' || !document.hidden;
+      if (isTimerOpen && isVisible && remaining !== current.remainingSeconds) {
         setTimerState((prev) =>
           prev.status === 'running'
             ? {
@@ -201,47 +247,79 @@ export default function App() {
             : prev
         );
       }
-    }, 250);
 
-    return () => window.clearInterval(intervalId);
-  }, [timerState.status, timerState.lastResumeMs]);
+      const nextDelay =
+        isTimerOpen && isVisible
+          ? Math.min(
+              remainingMs + 20,
+              Math.max(50, 1000 - (totalFocusedMs % 1000) + 15)
+            )
+          : Math.min(2147483647, Math.max(50, remainingMs + 20));
 
-  const activeCategory = activeCategoryId
-    ? workspace.categories.find((c) => c.id === activeCategoryId) ?? null
-    : null;
+      timeoutId = window.setTimeout(tick, nextDelay);
+    };
 
-  const activeCategoryBoards = activeCategory
-    ? workspace.boards.filter((b) => b.categoryId === activeCategory.id)
-    : [];
+    const handleVisibilityChange = () => {
+      if (!document.hidden && isTimerOpen) {
+        if (timeoutId !== null) window.clearTimeout(timeoutId);
+        tick();
+      }
+    };
 
-  const notesBoard = notesBoardId
-    ? workspace.boards.find((b) => b.id === notesBoardId) ?? null
-    : null;
+    tick();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      cancelled = true;
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [timerState.status, timerState.lastResumeMs, isTimerOpen]);
 
-  // Timer handlers
-  const handleUpdateTimerInputs = (
-    hours: number,
-    minutes: number,
-    seconds: number,
-    label: string
-  ) => {
-    const clamped = clampTimeInputs(hours, minutes, seconds);
-    setTimerState((prev) => ({
-      ...prev,
-      inputHours: clamped.hours,
-      inputMinutes: clamped.minutes,
-      inputSeconds: clamped.seconds,
-      plannedSeconds: clamped.totalSeconds,
-      remainingSeconds: clamped.totalSeconds,
-      label,
-    }));
-  };
+  const activeCategory = useMemo(
+    () =>
+      activeCategoryId
+        ? workspace.categories.find((c) => c.id === activeCategoryId) ?? null
+        : null,
+    [activeCategoryId, workspace.categories]
+  );
 
-  const handleStartTimer = () => {
+  const activeCategoryBoards = useMemo(
+    () =>
+      activeCategory
+        ? workspace.boards.filter((b) => b.categoryId === activeCategory.id)
+        : [],
+    [activeCategory, workspace.boards]
+  );
+
+  const notesBoard = useMemo(
+    () =>
+      notesBoardId ? workspace.boards.find((b) => b.id === notesBoardId) ?? null : null,
+    [notesBoardId, workspace.boards]
+  );
+
+  // Timer handlers (stable references via timerStateRef)
+  const handleUpdateTimerInputs = useCallback(
+    (hours: number, minutes: number, seconds: number, label: string) => {
+      const clamped = clampTimeInputs(hours, minutes, seconds);
+      setTimerState((prev) => ({
+        ...prev,
+        inputHours: clamped.hours,
+        inputMinutes: clamped.minutes,
+        inputSeconds: clamped.seconds,
+        plannedSeconds: clamped.totalSeconds,
+        remainingSeconds: clamped.totalSeconds,
+        label,
+      }));
+    },
+    []
+  );
+
+  const handleStartTimer = useCallback(() => {
+    const current = timerStateRef.current;
     const clamped = clampTimeInputs(
-      timerState.inputHours,
-      timerState.inputMinutes,
-      timerState.inputSeconds
+      current.inputHours,
+      current.inputMinutes,
+      current.inputSeconds
     );
     if (clamped.totalSeconds <= 0) return;
 
@@ -266,9 +344,9 @@ export default function App() {
       focusedSegments: [],
       currentSegmentStartMs: now,
     }));
-  };
+  }, []);
 
-  const handlePauseTimer = () => {
+  const handlePauseTimer = useCallback(() => {
     const now = Date.now();
     setTimerState((prev) => {
       if (prev.status !== 'running' || prev.lastResumeMs === null) return prev;
@@ -288,9 +366,9 @@ export default function App() {
         remainingSeconds: remaining,
       };
     });
-  };
+  }, []);
 
-  const handleResumeTimer = () => {
+  const handleResumeTimer = useCallback(() => {
     const now = Date.now();
     setTimerState((prev) => {
       if (prev.status !== 'paused') return prev;
@@ -301,18 +379,19 @@ export default function App() {
         currentSegmentStartMs: now,
       };
     });
-  };
+  }, []);
 
-  const handleStopAndSaveTimer = () => {
+  const handleStopAndSaveTimer = useCallback(() => {
+    const current = timerStateRef.current;
     const now = Date.now();
-    const segmentsToSave: [number, number][] = [...timerState.focusedSegments];
-    if (timerState.status === 'running' && timerState.currentSegmentStartMs !== null) {
+    const segmentsToSave: [number, number][] = [...current.focusedSegments];
+    if (current.status === 'running' && current.currentSegmentStartMs !== null) {
       segmentsToSave.push([
-        timerState.currentSegmentStartMs,
-        Math.max(timerState.currentSegmentStartMs + 1000, now),
+        current.currentSegmentStartMs,
+        Math.max(current.currentSegmentStartMs + 1000, now),
       ]);
     } else if (segmentsToSave.length === 0) {
-      const fallbackStart = timerState.startedAtMs ?? now - 1000;
+      const fallbackStart = current.startedAtMs ?? now - 1000;
       segmentsToSave.push([fallbackStart, Math.max(fallbackStart + 1000, now)]);
     }
 
@@ -322,18 +401,18 @@ export default function App() {
         next = recordFocusSession(next, {
           startedAtMs: segStart,
           endedAtMs: segEnd,
-          plannedSeconds: timerState.plannedSeconds,
+          plannedSeconds: current.plannedSeconds,
           status: 'stopped',
-          label: timerState.label,
+          label: current.label,
         });
       }
       return next;
     });
 
     const clamped = clampTimeInputs(
-      timerState.inputHours,
-      timerState.inputMinutes,
-      timerState.inputSeconds
+      current.inputHours,
+      current.inputMinutes,
+      current.inputSeconds
     );
     setTimerState((prev) => ({
       ...prev,
@@ -346,13 +425,14 @@ export default function App() {
       focusedSegments: [],
       currentSegmentStartMs: null,
     }));
-  };
+  }, []);
 
-  const handleResetTimer = () => {
+  const handleResetTimer = useCallback(() => {
+    const current = timerStateRef.current;
     const clamped = clampTimeInputs(
-      timerState.inputHours,
-      timerState.inputMinutes,
-      timerState.inputSeconds
+      current.inputHours,
+      current.inputMinutes,
+      current.inputSeconds
     );
     setTimerState((prev) => ({
       ...prev,
@@ -365,60 +445,78 @@ export default function App() {
       focusedSegments: [],
       currentSegmentStartMs: null,
     }));
-  };
+  }, []);
+
+  const handleDismissNotice = useCallback(() => setCompletionNotice(null), []);
+  const handleDeleteSession = useCallback(
+    (id: string) => setFocusSessions((prev) => deleteFocusSession(prev, id)),
+    []
+  );
+  const handleCloseTimer = useCallback(() => setIsTimerOpen(false), []);
+  const handleOpenTimer = useCallback(() => setIsTimerOpen(true), []);
 
   // Category handlers
-  const handleSubmitCategory = (values: {
-    name: string;
-    description?: string;
-    color: ColorTheme;
-    icon: IconKey;
-  }) => {
-    if (categoryModal.mode === 'create') {
-      const result = createCategory(workspace, values);
-      if (result.error) return result.error;
-      setWorkspace(result.state);
+  const handleSubmitCategory = useCallback(
+    (values: {
+      name: string;
+      description?: string;
+      color: ColorTheme;
+      icon: IconKey;
+    }) => {
+      if (categoryModal.mode === 'create') {
+        const result = createCategory(workspaceRef.current, values);
+        if (result.error) return result.error;
+        workspaceRef.current = result.state;
+        setWorkspace(result.state);
+        return undefined;
+      } else if (categoryModal.target) {
+        const result = updateCategory(workspaceRef.current, categoryModal.target.id, values);
+        if (result.error) return result.error;
+        workspaceRef.current = result.state;
+        setWorkspace(result.state);
+        return undefined;
+      }
       return undefined;
-    } else if (categoryModal.target) {
-      const result = updateCategory(workspace, categoryModal.target.id, values);
-      if (result.error) return result.error;
-      setWorkspace(result.state);
-      return undefined;
-    }
-    return undefined;
-  };
+    },
+    [categoryModal]
+  );
 
   // Board handlers
-  const handleSubmitBoard = (values: {
-    name: string;
-    color: ColorTheme;
-    icon: IconKey;
-  }) => {
-    if (boardModal.mode === 'create' && activeCategory) {
-      const result = createBoard(workspace, {
-        categoryId: activeCategory.id,
-        name: values.name,
-        color: values.color,
-        icon: values.icon,
-      });
-      if (result.error) return result.error;
-      setWorkspace(result.state);
+  const handleSubmitBoard = useCallback(
+    (values: {
+      name: string;
+      color: ColorTheme;
+      icon: IconKey;
+    }) => {
+      if (boardModal.mode === 'create' && activeCategory) {
+        const result = createBoard(workspaceRef.current, {
+          categoryId: activeCategory.id,
+          name: values.name,
+          color: values.color,
+          icon: values.icon,
+        });
+        if (result.error) return result.error;
+        workspaceRef.current = result.state;
+        setWorkspace(result.state);
+        return undefined;
+      } else if (boardModal.mode === 'edit' && boardModal.target) {
+        const result = updateBoard(workspaceRef.current, boardModal.target.id, {
+          name: values.name,
+          color: values.color,
+          icon: values.icon,
+        });
+        if (result.error) return result.error;
+        workspaceRef.current = result.state;
+        setWorkspace(result.state);
+        return undefined;
+      }
       return undefined;
-    } else if (boardModal.mode === 'edit' && boardModal.target) {
-      const result = updateBoard(workspace, boardModal.target.id, {
-        name: values.name,
-        color: values.color,
-        icon: values.icon,
-      });
-      if (result.error) return result.error;
-      setWorkspace(result.state);
-      return undefined;
-    }
-    return undefined;
-  };
+    },
+    [boardModal, activeCategory]
+  );
 
   // Confirm deletion handler
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = useCallback(() => {
     if (!confirmDelete) return;
     if (confirmDelete.type === 'category') {
       setWorkspace((prev) => deleteCategory(prev, confirmDelete.id));
@@ -432,60 +530,110 @@ export default function App() {
       }
     }
     setConfirmDelete(null);
-  };
+  }, [confirmDelete, activeCategoryId, notesBoardId]);
 
-  // Task handlers
-  const handleAddTask = (
-    boardId: string,
-    title: string,
-    priority: TaskPriority,
-    dueLabel?: string
-  ) => {
-    const result = addTask(workspace, boardId, { title, priority, dueLabel });
-    if (result.error) return result.error;
-    setWorkspace(result.state);
-    return undefined;
-  };
+  // Task handlers (stable via workspaceRef)
+  const handleAddTask = useCallback(
+    (boardId: string, title: string, priority: TaskPriority, dueLabel?: string) => {
+      const result = addTask(workspaceRef.current, boardId, { title, priority, dueLabel });
+      if (result.error) return result.error;
+      workspaceRef.current = result.state;
+      setWorkspace(result.state);
+      return undefined;
+    },
+    []
+  );
 
-  const handleToggleTask = (boardId: string, taskId: string) => {
+  const handleToggleTask = useCallback((boardId: string, taskId: string) => {
     setWorkspace((prev) => toggleTask(prev, boardId, taskId));
-  };
+  }, []);
 
-  const handleUpdateTask = (
-    boardId: string,
-    taskId: string,
-    title: string,
-    priority: TaskPriority,
-    dueLabel?: string
-  ) => {
-    const result = updateTask(workspace, boardId, taskId, { title, priority, dueLabel });
-    if (result.error) return result.error;
-    setWorkspace(result.state);
-    return undefined;
-  };
+  const handleUpdateTask = useCallback(
+    (
+      boardId: string,
+      taskId: string,
+      title: string,
+      priority: TaskPriority,
+      dueLabel?: string
+    ) => {
+      const result = updateTask(workspaceRef.current, boardId, taskId, {
+        title,
+        priority,
+        dueLabel,
+      });
+      if (result.error) return result.error;
+      workspaceRef.current = result.state;
+      setWorkspace(result.state);
+      return undefined;
+    },
+    []
+  );
 
-  const handleDeleteTask = (boardId: string, taskId: string) => {
+  const handleDeleteTask = useCallback((boardId: string, taskId: string) => {
     setWorkspace((prev) => deleteTask(prev, boardId, taskId));
-  };
+  }, []);
 
-  // Note handlers
-  const handleAddNote = (boardId: string, title: string, content: string) => {
-    const result = addBoardNote(workspace, boardId, { title, content });
+  const handleSortTasks = useCallback((boardId: string) => {
+    setWorkspace((prev) => sortBoardTasks(prev, boardId));
+  }, []);
+
+  // Note handlers (stable via workspaceRef)
+  const handleAddNote = useCallback((boardId: string, title: string, content: string) => {
+    const result = addBoardNote(workspaceRef.current, boardId, { title, content });
     if (result.error) return result.error;
+    workspaceRef.current = result.state;
     setWorkspace(result.state);
     return undefined;
-  };
+  }, []);
 
-  const handleUpdateNote = (boardId: string, noteId: string, title: string, content: string) => {
-    const result = updateBoardNote(workspace, boardId, noteId, { title, content });
-    if (result.error) return result.error;
-    setWorkspace(result.state);
-    return undefined;
-  };
+  const handleUpdateNote = useCallback(
+    (boardId: string, noteId: string, title: string, content: string) => {
+      const result = updateBoardNote(workspaceRef.current, boardId, noteId, {
+        title,
+        content,
+      });
+      if (result.error) return result.error;
+      workspaceRef.current = result.state;
+      setWorkspace(result.state);
+      return undefined;
+    },
+    []
+  );
 
-  const handleDeleteNote = (boardId: string, noteId: string) => {
+  const handleDeleteNote = useCallback((boardId: string, noteId: string) => {
     setWorkspace((prev) => deleteBoardNote(prev, boardId, noteId));
-  };
+  }, []);
+
+  const handleBackToCategories = useCallback(() => setActiveCategoryId(null), []);
+  const handleOpenCreateBoard = useCallback(
+    () => setBoardModal({ isOpen: true, mode: 'create' }),
+    []
+  );
+  const handleEditBoard = useCallback(
+    (board: Board) => setBoardModal({ isOpen: true, mode: 'edit', target: board }),
+    []
+  );
+  const handleDeleteBoard = useCallback(
+    (board: Board) => setConfirmDelete({ type: 'board', id: board.id, name: board.name }),
+    []
+  );
+  const handleOpenNotes = useCallback((board: Board) => setNotesBoardId(board.id), []);
+  const handleCloseNotes = useCallback(() => setNotesBoardId(null), []);
+
+  const handleSelectCategory = useCallback((id: string) => setActiveCategoryId(id), []);
+  const handleOpenCreateCategory = useCallback(
+    () => setCategoryModal({ isOpen: true, mode: 'create' }),
+    []
+  );
+  const handleEditCategory = useCallback(
+    (category: Category) => setCategoryModal({ isOpen: true, mode: 'edit', target: category }),
+    []
+  );
+  const handleDeleteCategory = useCallback(
+    (category: Category) =>
+      setConfirmDelete({ type: 'category', id: category.id, name: category.name }),
+    []
+  );
 
   return (
     <>
@@ -494,30 +642,26 @@ export default function App() {
           sessions={focusSessions}
           timerState={timerState}
           completionNotice={completionNotice}
-          onDismissNotice={() => setCompletionNotice(null)}
+          onDismissNotice={handleDismissNotice}
           onUpdateInputs={handleUpdateTimerInputs}
           onStartTimer={handleStartTimer}
           onPauseTimer={handlePauseTimer}
           onResumeTimer={handleResumeTimer}
           onStopAndSaveTimer={handleStopAndSaveTimer}
           onResetTimer={handleResetTimer}
-          onDeleteSession={(id) => setFocusSessions((prev) => deleteFocusSession(prev, id))}
-          onBackToCategories={() => setIsTimerOpen(false)}
+          onDeleteSession={handleDeleteSession}
+          onBackToCategories={handleCloseTimer}
         />
       ) : activeCategory ? (
         <BoardsWorkspace
           category={activeCategory}
           boards={activeCategoryBoards}
-          onBackToCategories={() => setActiveCategoryId(null)}
-          onOpenCreateBoard={() => setBoardModal({ isOpen: true, mode: 'create' })}
-          onEditBoard={(board) => setBoardModal({ isOpen: true, mode: 'edit', target: board })}
-          onDeleteBoard={(board) =>
-            setConfirmDelete({ type: 'board', id: board.id, name: board.name })
-          }
-          onOpenNotes={(board) => setNotesBoardId(board.id)}
-          onSortTasks={(boardId) =>
-            setWorkspace((prev) => sortBoardTasks(prev, boardId))
-          }
+          onBackToCategories={handleBackToCategories}
+          onOpenCreateBoard={handleOpenCreateBoard}
+          onEditBoard={handleEditBoard}
+          onDeleteBoard={handleDeleteBoard}
+          onOpenNotes={handleOpenNotes}
+          onSortTasks={handleSortTasks}
           onAddTask={handleAddTask}
           onToggleTask={handleToggleTask}
           onUpdateTask={handleUpdateTask}
@@ -528,15 +672,11 @@ export default function App() {
           categories={workspace.categories}
           boards={workspace.boards}
           isTimerRunning={timerState.status === 'running'}
-          onSelectCategory={(id) => setActiveCategoryId(id)}
-          onOpenCreateCategory={() => setCategoryModal({ isOpen: true, mode: 'create' })}
-          onEditCategory={(category) =>
-            setCategoryModal({ isOpen: true, mode: 'edit', target: category })
-          }
-          onDeleteCategory={(category) =>
-            setConfirmDelete({ type: 'category', id: category.id, name: category.name })
-          }
-          onOpenTimer={() => setIsTimerOpen(true)}
+          onSelectCategory={handleSelectCategory}
+          onOpenCreateCategory={handleOpenCreateCategory}
+          onEditCategory={handleEditCategory}
+          onDeleteCategory={handleDeleteCategory}
+          onOpenTimer={handleOpenTimer}
         />
       )}
 
@@ -568,7 +708,7 @@ export default function App() {
       {/* Board Notes Modal */}
       <BoardNotesModal
         board={notesBoard}
-        onClose={() => setNotesBoardId(null)}
+        onClose={handleCloseNotes}
         onAddNote={handleAddNote}
         onUpdateNote={handleUpdateNote}
         onDeleteNote={handleDeleteNote}

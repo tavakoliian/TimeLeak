@@ -43,9 +43,7 @@ export function formatDurationPersian(totalSeconds: number): string {
   if (minutes > 0) {
     parts.push(`${toPersianDigits(minutes)} دقیقه`);
   }
-  if (hours === 0 && minutes === 0 && seconds > 0) {
-    parts.push(`${toPersianDigits(seconds)} ثانیه`);
-  } else if (hours === 0 && seconds > 0 && minutes < 5) {
+  if (seconds > 0) {
     parts.push(`${toPersianDigits(seconds)} ثانیه`);
   }
 
@@ -60,16 +58,28 @@ export function formatTimeOfDay(iso: string): string {
   return toPersianDigits(`${hh}:${mm}`);
 }
 
-export function formatPersianDate(dateKey: string): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  if (!y || !m || !d) return dateKey;
+let cachedPersianDateFormatter: Intl.DateTimeFormat | null = null;
+function getPersianDateFormatter(): Intl.DateTimeFormat | null {
+  if (cachedPersianDateFormatter) return cachedPersianDateFormatter;
   try {
-    const date = new Date(y, m - 1, d);
-    return new Intl.DateTimeFormat('fa-IR', {
+    cachedPersianDateFormatter = new Intl.DateTimeFormat('fa-IR', {
       weekday: 'short',
       month: 'long',
       day: 'numeric',
-    }).format(date);
+    });
+    return cachedPersianDateFormatter;
+  } catch {
+    return null;
+  }
+}
+
+export function formatPersianDate(dateKey: string): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return dateKey;
+  const formatter = getPersianDateFormatter();
+  if (!formatter) return dateKey;
+  try {
+    return formatter.format(new Date(y, m - 1, d));
   } catch {
     return dateKey;
   }
@@ -93,13 +103,15 @@ export function clampTimeInputs(
 
 function mergeIntervals(intervals: [number, number][]): [number, number][] {
   if (intervals.length === 0) return [];
+  if (intervals.length === 1) return [intervals[0]];
   const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
-  const merged: [number, number][] = [sorted[0]];
+  const merged: [number, number][] = [[sorted[0][0], sorted[0][1]]];
   for (let i = 1; i < sorted.length; i++) {
-    const [start, end] = sorted[i];
+    const start = sorted[i][0];
+    const end = sorted[i][1];
     const last = merged[merged.length - 1];
     if (start <= last[1]) {
-      last[1] = Math.max(last[1], end);
+      if (end > last[1]) last[1] = end;
     } else {
       merged.push([start, end]);
     }
@@ -115,6 +127,13 @@ function getDayBoundsMs(dateKey: string): { dayStartMs: number; dayEndMs: number
   return { dayStartMs: start, dayEndMs: end };
 }
 
+function parseSessionRange(session: FocusSession): [number, number] | null {
+  const s = Date.parse(session.startTimeIso);
+  const e = Date.parse(session.endTimeIso);
+  if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return null;
+  return [s, e];
+}
+
 export function getSessionsIntersectingDay(
   sessions: FocusSession[],
   dateKey: string
@@ -122,10 +141,9 @@ export function getSessionsIntersectingDay(
   const bounds = getDayBoundsMs(dateKey);
   if (!bounds) return [];
   return sessions.filter((session) => {
-    const s = new Date(session.startTimeIso).getTime();
-    const e = new Date(session.endTimeIso).getTime();
-    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return false;
-    return e > bounds.dayStartMs && s < bounds.dayEndMs;
+    const range = parseSessionRange(session);
+    if (!range) return false;
+    return range[1] > bounds.dayStartMs && range[0] < bounds.dayEndMs;
   });
 }
 
@@ -135,44 +153,54 @@ export function computeHourlyBreakdownForDay(
   activeFocusedIntervals: [number, number][] = []
 ): HourlyBreakdown[] {
   const bounds = getDayBoundsMs(dateKey);
-  const emptyDay: HourlyBreakdown[] = Array.from({ length: 24 }, (_, hour) => ({
-    hour,
-    focusedSeconds: 0,
-    unfocusedSeconds: SECONDS_PER_HOUR,
-    fillPercent: 0,
-    segments: [],
-  }));
-
-  if (!bounds) return emptyDay;
+  if (!bounds) {
+    return Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      focusedSeconds: 0,
+      unfocusedSeconds: SECONDS_PER_HOUR,
+      fillPercent: 0,
+      segments: [],
+    }));
+  }
 
   const { dayStartMs, dayEndMs } = bounds;
   const dayIntervals: [number, number][] = [];
 
-  for (const session of sessions) {
-    const s = new Date(session.startTimeIso).getTime();
-    const e = new Date(session.endTimeIso).getTime();
-    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
+  for (let i = 0; i < sessions.length; i++) {
+    const range = parseSessionRange(sessions[i]);
+    if (!range) continue;
+    const [s, e] = range;
     if (e <= dayStartMs || s >= dayEndMs) continue;
-    dayIntervals.push([Math.max(s, dayStartMs), Math.min(e, dayEndMs)]);
+    dayIntervals.push([s > dayStartMs ? s : dayStartMs, e < dayEndMs ? e : dayEndMs]);
   }
 
-  for (const [s, e] of activeFocusedIntervals) {
+  for (let i = 0; i < activeFocusedIntervals.length; i++) {
+    const [s, e] = activeFocusedIntervals[i];
     if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
     if (e <= dayStartMs || s >= dayEndMs) continue;
-    dayIntervals.push([Math.max(s, dayStartMs), Math.min(e, dayEndMs)]);
+    dayIntervals.push([s > dayStartMs ? s : dayStartMs, e < dayEndMs ? e : dayEndMs]);
   }
 
   const mergedDay = mergeIntervals(dayIntervals);
+  const result: HourlyBreakdown[] = new Array(24);
+  let segIdx = 0;
 
-  return emptyDay.map((entry) => {
-    const hourStartMs = dayStartMs + entry.hour * SECONDS_PER_HOUR * 1000;
+  for (let hour = 0; hour < 24; hour++) {
+    const hourStartMs = dayStartMs + hour * SECONDS_PER_HOUR * 1000;
     const hourEndMs = hourStartMs + SECONDS_PER_HOUR * 1000;
+
+    while (segIdx < mergedDay.length && mergedDay[segIdx][1] <= hourStartMs) {
+      segIdx++;
+    }
+
     let focusedMs = 0;
     const segments: HourSegment[] = [];
+    let scanIdx = segIdx;
 
-    for (const [segStart, segEnd] of mergedDay) {
-      const overlapStart = Math.max(segStart, hourStartMs);
-      const overlapEnd = Math.min(segEnd, hourEndMs);
+    while (scanIdx < mergedDay.length && mergedDay[scanIdx][0] < hourEndMs) {
+      const [segStart, segEnd] = mergedDay[scanIdx];
+      const overlapStart = segStart > hourStartMs ? segStart : hourStartMs;
+      const overlapEnd = segEnd < hourEndMs ? segEnd : hourEndMs;
       if (overlapEnd > overlapStart) {
         focusedMs += overlapEnd - overlapStart;
         segments.push({
@@ -180,24 +208,28 @@ export function computeHourlyBreakdownForDay(
           endMinute: (overlapEnd - hourStartMs) / 60000,
         });
       }
+      scanIdx++;
     }
 
     const focusedSeconds = Math.min(SECONDS_PER_HOUR, Math.round(focusedMs / 1000));
     const unfocusedSeconds = Math.max(0, SECONDS_PER_HOUR - focusedSeconds);
     const fillPercent = Math.min(100, (focusedSeconds / SECONDS_PER_HOUR) * 100);
 
-    return {
-      hour: entry.hour,
+    result[hour] = {
+      hour,
       focusedSeconds,
       unfocusedSeconds,
       fillPercent,
       segments,
     };
-  });
+  }
+
+  return result;
 }
 
-export function computeDailyFocusStats(
-  sessions: FocusSession[],
+function computeDailyFocusStatsFromParsed(
+  parsedRanges: [number, number][],
+  sessionCountForDay: number,
   dateKey: string,
   todayDateKey: string,
   nowMs: number,
@@ -224,24 +256,23 @@ export function computeDailyFocusStats(
   }
 
   const elapsedIntervals: [number, number][] = [];
-  for (const session of sessions) {
-    const s = new Date(session.startTimeIso).getTime();
-    const e = new Date(session.endTimeIso).getTime();
-    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
+  for (let i = 0; i < parsedRanges.length; i++) {
+    const [s, e] = parsedRanges[i];
     if (e <= dayStartMs || s >= referenceEndMs) continue;
-    elapsedIntervals.push([Math.max(s, dayStartMs), Math.min(e, referenceEndMs)]);
+    elapsedIntervals.push([s > dayStartMs ? s : dayStartMs, e < referenceEndMs ? e : referenceEndMs]);
   }
 
-  for (const [s, e] of activeFocusedIntervals) {
+  for (let i = 0; i < activeFocusedIntervals.length; i++) {
+    const [s, e] = activeFocusedIntervals[i];
     if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
     if (e <= dayStartMs || s >= referenceEndMs) continue;
-    elapsedIntervals.push([Math.max(s, dayStartMs), Math.min(e, referenceEndMs)]);
+    elapsedIntervals.push([s > dayStartMs ? s : dayStartMs, e < referenceEndMs ? e : referenceEndMs]);
   }
 
   const merged = mergeIntervals(elapsedIntervals);
   let focusedMs = 0;
-  for (const [s, e] of merged) {
-    focusedMs += e - s;
+  for (let i = 0; i < merged.length; i++) {
+    focusedMs += merged[i][1] - merged[i][0];
   }
 
   const elapsedSecondsInDay = Math.max(
@@ -250,14 +281,51 @@ export function computeDailyFocusStats(
   );
   const focusedSeconds = Math.min(elapsedSecondsInDay, Math.round(focusedMs / 1000));
   const unfocusedSeconds = Math.max(0, elapsedSecondsInDay - focusedSeconds);
-  const sessionCount = getSessionsIntersectingDay(sessions, dateKey).length;
 
   return {
     dateKey,
     focusedSeconds,
     unfocusedSeconds,
-    sessionCount,
+    sessionCount: sessionCountForDay,
   };
+}
+
+export function computeDailyFocusStats(
+  sessions: FocusSession[],
+  dateKey: string,
+  todayDateKey: string,
+  nowMs: number,
+  activeFocusedIntervals: [number, number][] = []
+): DailyFocusSummary {
+  const bounds = getDayBoundsMs(dateKey);
+  if (!bounds) {
+    return {
+      dateKey,
+      focusedSeconds: 0,
+      unfocusedSeconds: 0,
+      sessionCount: 0,
+    };
+  }
+
+  const parsedRanges: [number, number][] = [];
+  let sessionCount = 0;
+  for (let i = 0; i < sessions.length; i++) {
+    const range = parseSessionRange(sessions[i]);
+    if (!range) continue;
+    parsedRanges.push(range);
+    if (range[1] > bounds.dayStartMs && range[0] < bounds.dayEndMs) {
+      sessionCount++;
+    }
+  }
+
+  return computeDailyFocusStatsFromParsed(
+    parsedRanges,
+    sessionCount,
+    dateKey,
+    todayDateKey,
+    nowMs,
+    activeFocusedIntervals
+  );
 }
 
 export function computeDailySummaries(
@@ -266,32 +334,88 @@ export function computeDailySummaries(
   nowMs: number = Date.now(),
   activeFocusedIntervals: [number, number][] = []
 ): DailyFocusSummary[] {
-  const dateKeys = new Set<string>([todayDateKey]);
+  const dayCounts = new Map<string, number>([[todayDateKey, 0]]);
+  const parsedRanges: [number, number][] = [];
 
-  for (const session of sessions) {
-    const s = new Date(session.startTimeIso);
-    const e = new Date(session.endTimeIso);
-    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e <= s) continue;
+  for (let i = 0; i < sessions.length; i++) {
+    const range = parseSessionRange(sessions[i]);
+    if (!range) continue;
+    parsedRanges.push(range);
 
-    // Walk calendar days touched by this session
+    const s = new Date(range[0]);
+    const e = new Date(range[1]);
+    // Subtract 1ms from end if exactly on midnight so 00:00:00.000 end doesn't count the next empty day
+    const adjustedEnd = new Date(e.getTime() - 1);
     const cursor = new Date(s.getFullYear(), s.getMonth(), s.getDate());
-    const lastDay = new Date(e.getFullYear(), e.getMonth(), e.getDate());
+    const lastDay = new Date(
+      adjustedEnd.getFullYear(),
+      adjustedEnd.getMonth(),
+      adjustedEnd.getDate()
+    );
     while (cursor <= lastDay) {
-      dateKeys.add(toLocalDateKey(cursor));
+      const key = toLocalDateKey(cursor);
+      dayCounts.set(key, (dayCounts.get(key) ?? 0) + 1);
       cursor.setDate(cursor.getDate() + 1);
     }
   }
 
   const summaries: DailyFocusSummary[] = [];
-
-  for (const dateKey of dateKeys) {
+  for (const [dateKey, count] of dayCounts) {
     summaries.push(
-      computeDailyFocusStats(
-        sessions,
+      computeDailyFocusStatsFromParsed(
+        parsedRanges,
+        count,
         dateKey,
         todayDateKey,
         nowMs,
-        activeFocusedIntervals
+        dateKey === todayDateKey ? activeFocusedIntervals : []
+      )
+    );
+  }
+
+  return summaries.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+}
+
+export function computePastDailySummaries(
+  sessions: FocusSession[],
+  todayDateKey: string
+): DailyFocusSummary[] {
+  const dayCounts = new Map<string, number>();
+  const parsedRanges: [number, number][] = [];
+
+  for (let i = 0; i < sessions.length; i++) {
+    const range = parseSessionRange(sessions[i]);
+    if (!range) continue;
+    parsedRanges.push(range);
+
+    const s = new Date(range[0]);
+    const e = new Date(range[1]);
+    const adjustedEnd = new Date(e.getTime() - 1);
+    const cursor = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+    const lastDay = new Date(
+      adjustedEnd.getFullYear(),
+      adjustedEnd.getMonth(),
+      adjustedEnd.getDate()
+    );
+    while (cursor <= lastDay) {
+      const key = toLocalDateKey(cursor);
+      if (key !== todayDateKey) {
+        dayCounts.set(key, (dayCounts.get(key) ?? 0) + 1);
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+
+  const summaries: DailyFocusSummary[] = [];
+  for (const [dateKey, count] of dayCounts) {
+    summaries.push(
+      computeDailyFocusStatsFromParsed(
+        parsedRanges,
+        count,
+        dateKey,
+        todayDateKey,
+        0,
+        []
       )
     );
   }

@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -9,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Board, Category } from '../types/board';
-import { getCategoryCounts, toPersianDigits } from '../utils/boardLogic';
+import { getBoardCounts, toPersianDigits } from '../utils/boardLogic';
 import { ProjectIconBadge } from './ProjectIconBadge';
 
 interface CategoriesHomeProps {
@@ -23,7 +24,7 @@ interface CategoriesHomeProps {
   onOpenTimer: () => void;
 }
 
-export function CategoriesHome({
+export const CategoriesHome = memo(function CategoriesHome({
   categories,
   boards,
   isTimerRunning = false,
@@ -33,14 +34,36 @@ export function CategoriesHome({
   onDeleteCategory,
   onOpenTimer,
 }: CategoriesHomeProps) {
-  const totalCompleted = boards.reduce(
-    (sum, b) => sum + b.tasks.filter((t) => t.completed).length,
-    0
-  );
-  const totalPending = boards.reduce(
-    (sum, b) => sum + b.tasks.filter((t) => !t.completed).length,
-    0
-  );
+  const { totalCompleted, totalPending, categoryDataMap } = useMemo(() => {
+    let completedSum = 0;
+    let pendingSum = 0;
+    const map = new Map<
+      string,
+      { boards: Board[]; completed: number; pending: number }
+    >();
+
+    for (let i = 0; i < boards.length; i++) {
+      const b = boards[i];
+      const c = getBoardCounts(b);
+      completedSum += c.completed;
+      pendingSum += c.pending;
+
+      let entry = map.get(b.categoryId);
+      if (!entry) {
+        entry = { boards: [], completed: 0, pending: 0 };
+        map.set(b.categoryId, entry);
+      }
+      entry.boards.push(b);
+      entry.completed += c.completed;
+      entry.pending += c.pending;
+    }
+
+    return {
+      totalCompleted: completedSum,
+      totalPending: pendingSum,
+      categoryDataMap: map,
+    };
+  }, [boards]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F3F5F8]">
@@ -128,8 +151,13 @@ export function CategoriesHome({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {categories.map((category) => {
-              const stats = getCategoryCounts(category.id, boards);
-              const categoryBoards = boards.filter((b) => b.categoryId === category.id);
+              const entry = categoryDataMap.get(category.id);
+              const categoryBoards = entry?.boards ?? [];
+              const stats = {
+                boardCount: categoryBoards.length,
+                completed: entry?.completed ?? 0,
+                pending: entry?.pending ?? 0,
+              };
 
               return (
                 <article
@@ -231,4 +259,4 @@ export function CategoriesHome({
       </main>
     </div>
   );
-}
+});

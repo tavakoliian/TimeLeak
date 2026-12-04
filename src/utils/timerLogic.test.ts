@@ -5,6 +5,7 @@ import {
   computeDailyFocusStats,
   computeDailySummaries,
   computeHourlyBreakdownForDay,
+  computePastDailySummaries,
   formatDurationClock,
   formatDurationPersian,
   recordFocusSession,
@@ -30,6 +31,8 @@ test('clampTimeInputs bounds hours, minutes, seconds and computes totalSeconds',
 test('formatDurationClock and formatDurationPersian render Persian digits accurately', () => {
   assert.equal(formatDurationClock(3905), '۰۱:۰۵:۰۵');
   assert.equal(formatDurationPersian(3900), '۱ ساعت و ۵ دقیقه');
+  assert.equal(formatDurationPersian(3615), '۱ ساعت و ۱۵ ثانیه');
+  assert.equal(formatDurationPersian(630), '۱۰ دقیقه و ۳۰ ثانیه');
   assert.equal(formatDurationPersian(1800), '۳۰ دقیقه');
   assert.equal(formatDurationPersian(45), '۴۵ ثانیه');
 });
@@ -129,4 +132,25 @@ test('computeDailySummaries calculates focused and unfocused seconds across days
   // Today (day 2 at 01:00 AM) elapsed = 3600s, focused = 1800s -> unfocused = 1800s
   assert.equal(sum2.focusedSeconds, 1800);
   assert.equal(sum2.unfocusedSeconds, 1800);
+});
+
+test('computePastDailySummaries excludes today and accurately handles sessions ending at exact midnight', () => {
+  const day1 = '2026-12-04';
+  const day2 = '2026-12-05';
+  const start = new Date(2026, 11, 4, 22, 0, 0, 0).getTime();
+  const midnightEnd = new Date(2026, 11, 5, 0, 0, 0, 0).getTime();
+
+  const sessions = recordFocusSession([], {
+    startedAtMs: start,
+    endedAtMs: midnightEnd,
+    plannedSeconds: 7200,
+    status: 'completed',
+  });
+
+  const pastOnly = computePastDailySummaries(sessions, day2);
+  assert.equal(pastOnly.length, 1);
+  assert.equal(pastOnly[0].dateKey, day1);
+  assert.equal(pastOnly[0].focusedSeconds, 7200);
+  assert.equal(pastOnly[0].unfocusedSeconds, SECONDS_PER_DAY - 7200);
+  assert.equal(pastOnly[0].sessionCount, 1);
 });

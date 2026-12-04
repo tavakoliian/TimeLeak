@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Briefcase,
   Code2,
@@ -18,6 +19,15 @@ export const COLOR_THEMES: { id: ColorTheme; label: string; bg: string; ring: st
   { id: 'amber', label: 'نارنجی کهربایی', bg: 'bg-amber-500 text-white', ring: 'ring-amber-500' },
   { id: 'violet', label: 'بنفش', bg: 'bg-violet-600 text-white', ring: 'ring-violet-500' },
 ];
+
+const COLOR_THEME_MAP: Record<ColorTheme, { bg: string; ring: string }> = {
+  blue: COLOR_THEMES[0],
+  slate: COLOR_THEMES[1],
+  rose: COLOR_THEMES[2],
+  emerald: COLOR_THEMES[3],
+  amber: COLOR_THEMES[4],
+  violet: COLOR_THEMES[5],
+};
 
 export const ICON_OPTIONS: { id: IconKey; label: string }[] = [
   { id: 'grid', label: 'شبکه' },
@@ -58,8 +68,12 @@ interface ProjectIconBadgeProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
-export function ProjectIconBadge({ color, icon, size = 'sm' }: ProjectIconBadgeProps) {
-  const theme = COLOR_THEMES.find((t) => t.id === color) ?? COLOR_THEMES[0];
+export const ProjectIconBadge = memo(function ProjectIconBadge({
+  color,
+  icon,
+  size = 'sm',
+}: ProjectIconBadgeProps) {
+  const theme = COLOR_THEME_MAP[color] ?? COLOR_THEMES[0];
   const sizeClass =
     size === 'lg'
       ? 'w-11 h-11 rounded-xl'
@@ -77,4 +91,4 @@ export function ProjectIconBadge({ color, icon, size = 'sm' }: ProjectIconBadgeP
       {renderIconByKey(icon, iconSize)}
     </span>
   );
-}
+});

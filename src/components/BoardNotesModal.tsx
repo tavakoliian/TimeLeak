@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import { Check, Pencil, Plus, StickyNote, Trash2, X } from 'lucide-react';
 import { Board, BoardNote } from '../types/board';
 import { toPersianDigits } from '../utils/boardLogic';
@@ -12,7 +12,24 @@ interface BoardNotesModalProps {
   onDeleteNote: (boardId: string, noteId: string) => void;
 }
 
-export function BoardNotesModal({
+let cachedNoteDateFormatter: Intl.DateTimeFormat | null = null;
+function formatNoteDate(iso: string): string {
+  try {
+    if (!cachedNoteDateFormatter) {
+      cachedNoteDateFormatter = new Intl.DateTimeFormat('fa-IR', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+    return cachedNoteDateFormatter.format(new Date(iso));
+  } catch {
+    return '';
+  }
+}
+
+export const BoardNotesModal = memo(function BoardNotesModal({
   board,
   onClose,
   onAddNote,
@@ -57,19 +74,6 @@ export function BoardNotesModal({
     }
     setEditingNoteId(null);
     setEditError(null);
-  };
-
-  const formatNoteDate = (iso: string) => {
-    try {
-      return new Intl.DateTimeFormat('fa-IR', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(new Date(iso));
-    } catch {
-      return '';
-    }
   };
 
   return (
@@ -255,4 +259,4 @@ export function BoardNotesModal({
       </div>
     </div>
   );
-}
+});
