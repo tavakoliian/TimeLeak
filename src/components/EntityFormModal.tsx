@@ -41,7 +41,9 @@ export function EntityFormModal({
     if (isOpen) {
       setName(initialName);
       setDescription(initialDescription);
-      setColor(initialColor);
+      setColor(
+        COLOR_THEMES.some((item) => item.id === initialColor) ? initialColor : 'blue'
+      );
       setIcon(initialIcon);
       setError(null);
     }
@@ -138,16 +140,19 @@ export function EntityFormModal({
 
           <div>
             <span className="block text-xs font-semibold text-slate-700 mb-2">رنگ شاخص</span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-10 gap-2">
               {COLOR_THEMES.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setColor(item.id)}
+                  title={item.label}
                   aria-label={`رنگ ${item.label}`}
                   aria-pressed={color === item.id}
-                  className={`w-8 h-8 rounded-lg ${item.bg} transition-transform ${
-                    color === item.id ? 'ring-2 ring-offset-2 ring-slate-900 scale-105' : 'opacity-80 hover:opacity-100'
+                  className={`w-full aspect-square max-w-8 mx-auto rounded-lg ${item.bg} transition-transform ${
+                    color === item.id
+                      ? 'ring-2 ring-offset-2 ring-slate-900 scale-105'
+                      : 'opacity-85 hover:opacity-100'
                   }`}
                 />
               ))}

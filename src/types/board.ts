@@ -1,4 +1,24 @@
-export type ColorTheme = 'blue' | 'slate' | 'rose' | 'emerald' | 'amber' | 'violet';
+export type ColorTheme =
+  | 'red'
+  | 'rose'
+  | 'pink'
+  | 'fuchsia'
+  | 'purple'
+  | 'violet'
+  | 'indigo'
+  | 'cobalt'
+  | 'blue'
+  | 'sky'
+  | 'cyan'
+  | 'teal'
+  | 'mint'
+  | 'emerald'
+  | 'green'
+  | 'lime'
+  | 'yellow'
+  | 'amber'
+  | 'orange'
+  | 'brown';
 
 export type IconKey =
   | 'layers'

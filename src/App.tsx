@@ -707,7 +707,7 @@ export default function App() {
         entityType="category"
         initialName={categoryModal.target?.name ?? ''}
         initialDescription={categoryModal.target?.description ?? ''}
-        initialColor={categoryModal.target?.color ?? 'slate'}
+        initialColor={categoryModal.target?.color ?? 'blue'}
         initialIcon={categoryModal.target?.icon ?? 'layers'}
         onClose={() => setCategoryModal({ isOpen: false, mode: 'create' })}
         onSubmit={handleSubmitCategory}

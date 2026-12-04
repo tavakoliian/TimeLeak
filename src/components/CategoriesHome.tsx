@@ -13,7 +13,7 @@ import {
 import { Board, Category } from '../types/board';
 import { getBoardCounts, toPersianDigits } from '../utils/boardLogic';
 import { useDragReorder } from '../utils/useDragReorder';
-import { ProjectIconBadge } from './ProjectIconBadge';
+import { ProjectIconBadge, renderIconByKey } from './ProjectIconBadge';
 
 interface CategoriesHomeProps {
   categories: Category[];
@@ -83,7 +83,12 @@ export const CategoriesHome = memo(function CategoriesHome({
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 lg:px-6 py-2.5">
         <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 shrink-0">
-            <ProjectIconBadge color="slate" icon="grid" size="md" />
+            <span
+              className="inline-flex items-center justify-center shrink-0 shadow-xs w-8 h-8 rounded-lg bg-[#131B2E] text-white"
+              aria-hidden="true"
+            >
+              {renderIconByKey('grid', 'w-4 h-4')}
+            </span>
             <span className="text-base font-bold text-slate-900 whitespace-nowrap">
               نمای کار
             </span>

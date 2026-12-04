@@ -12,22 +12,31 @@ import {
 import { ColorTheme, IconKey } from '../types/board';
 
 export const COLOR_THEMES: { id: ColorTheme; label: string; bg: string; ring: string }[] = [
-  { id: 'blue', label: 'آبی', bg: 'bg-blue-600 text-white', ring: 'ring-blue-500' },
-  { id: 'slate', label: 'سرمه‌ای تیره', bg: 'bg-slate-900 text-white', ring: 'ring-slate-800' },
-  { id: 'rose', label: 'قرمز مرجانی', bg: 'bg-rose-500 text-white', ring: 'ring-rose-500' },
-  { id: 'emerald', label: 'سبز', bg: 'bg-emerald-600 text-white', ring: 'ring-emerald-500' },
-  { id: 'amber', label: 'نارنجی کهربایی', bg: 'bg-amber-500 text-white', ring: 'ring-amber-500' },
+  { id: 'red', label: 'قرمز', bg: 'bg-red-600 text-white', ring: 'ring-red-500' },
+  { id: 'rose', label: 'رز', bg: 'bg-rose-500 text-white', ring: 'ring-rose-500' },
+  { id: 'pink', label: 'صورتی', bg: 'bg-pink-500 text-white', ring: 'ring-pink-500' },
+  { id: 'fuchsia', label: 'سرخابی', bg: 'bg-fuchsia-600 text-white', ring: 'ring-fuchsia-500' },
+  { id: 'purple', label: 'ارغوانی', bg: 'bg-purple-800 text-white', ring: 'ring-purple-700' },
   { id: 'violet', label: 'بنفش', bg: 'bg-violet-600 text-white', ring: 'ring-violet-500' },
+  { id: 'indigo', label: 'نیلی', bg: 'bg-indigo-600 text-white', ring: 'ring-indigo-500' },
+  { id: 'cobalt', label: 'لاجوردی', bg: 'bg-blue-800 text-white', ring: 'ring-blue-700' },
+  { id: 'blue', label: 'آبی', bg: 'bg-blue-600 text-white', ring: 'ring-blue-500' },
+  { id: 'sky', label: 'آبی آسمانی', bg: 'bg-sky-500 text-white', ring: 'ring-sky-500' },
+  { id: 'cyan', label: 'فیروزه‌ای', bg: 'bg-cyan-500 text-white', ring: 'ring-cyan-500' },
+  { id: 'teal', label: 'سبز آبی', bg: 'bg-teal-600 text-white', ring: 'ring-teal-500' },
+  { id: 'mint', label: 'نعنایی', bg: 'bg-emerald-400 text-slate-900', ring: 'ring-emerald-400' },
+  { id: 'emerald', label: 'زمردی', bg: 'bg-emerald-600 text-white', ring: 'ring-emerald-500' },
+  { id: 'green', label: 'سبز', bg: 'bg-green-600 text-white', ring: 'ring-green-500' },
+  { id: 'lime', label: 'لیمویی', bg: 'bg-lime-500 text-slate-900', ring: 'ring-lime-500' },
+  { id: 'yellow', label: 'زرد', bg: 'bg-yellow-400 text-slate-900', ring: 'ring-yellow-500' },
+  { id: 'amber', label: 'کهربایی', bg: 'bg-amber-500 text-white', ring: 'ring-amber-500' },
+  { id: 'orange', label: 'نارنجی', bg: 'bg-orange-500 text-white', ring: 'ring-orange-500' },
+  { id: 'brown', label: 'قهوه‌ای', bg: 'bg-amber-800 text-white', ring: 'ring-amber-700' },
 ];
 
-const COLOR_THEME_MAP: Record<ColorTheme, { bg: string; ring: string }> = {
-  blue: COLOR_THEMES[0],
-  slate: COLOR_THEMES[1],
-  rose: COLOR_THEMES[2],
-  emerald: COLOR_THEMES[3],
-  amber: COLOR_THEMES[4],
-  violet: COLOR_THEMES[5],
-};
+const COLOR_THEME_MAP = new Map<ColorTheme, { bg: string; ring: string }>(
+  COLOR_THEMES.map((item) => [item.id, item])
+);
 
 export const ICON_OPTIONS: { id: IconKey; label: string }[] = [
   { id: 'grid', label: 'شبکه' },
@@ -73,7 +82,8 @@ export const ProjectIconBadge = memo(function ProjectIconBadge({
   icon,
   size = 'sm',
 }: ProjectIconBadgeProps) {
-  const theme = COLOR_THEME_MAP[color] ?? COLOR_THEMES[0];
+  const theme =
+    COLOR_THEME_MAP.get(color) ?? COLOR_THEME_MAP.get('blue') ?? COLOR_THEMES[0];
   const sizeClass =
     size === 'lg'
       ? 'w-11 h-11 rounded-xl'

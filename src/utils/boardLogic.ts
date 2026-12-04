@@ -93,7 +93,7 @@ export function createCategory(
     id: generateId('cat'),
     name: trimmedName,
     description: (input.description ?? '').trim(),
-    color: input.color ?? 'slate',
+    color: input.color ?? 'blue',
     icon: input.icon ?? 'layers',
     createdAt: new Date().toISOString(),
   };
@@ -101,7 +101,7 @@ export function createCategory(
   return {
     state: {
       ...state,
-      categories: [newCategory, ...state.categories],
+      categories: [...state.categories, newCategory],
     },
     created: newCategory,
   };

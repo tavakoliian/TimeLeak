@@ -179,6 +179,33 @@ test('filterBoardTasks shows only pending by default and moves checked tasks to 
   assert.equal(filterBoardTasks(state.boards[0].tasks, 'completed')[0].id, firstTaskId);
 });
 
+test('createCategory and createBoard append new items to the end of existing items', () => {
+  let state = createInitialWorkspaceState();
+  const c1 = createCategory(state, { name: 'دسته ۱' });
+  state = c1.state;
+  const c2 = createCategory(state, { name: 'دسته ۲' });
+  state = c2.state;
+  const c3 = createCategory(state, { name: 'دسته ۳' });
+  state = c3.state;
+
+  assert.deepEqual(
+    state.categories.map((c) => c.name),
+    ['دسته ۱', 'دسته ۲', 'دسته ۳']
+  );
+
+  const b1 = createBoard(state, { categoryId: c1.created!.id, name: 'برد ۱' });
+  state = b1.state;
+  const b2 = createBoard(state, { categoryId: c1.created!.id, name: 'برد ۲' });
+  state = b2.state;
+  const b3 = createBoard(state, { categoryId: c1.created!.id, name: 'برد ۳' });
+  state = b3.state;
+
+  assert.deepEqual(
+    state.boards.filter((b) => b.categoryId === c1.created!.id).map((b) => b.name),
+    ['برد ۱', 'برد ۲', 'برد ۳']
+  );
+});
+
 test('reorderCategories moves categories forward and backward accurately', () => {
   let state = createInitialWorkspaceState();
   const c1 = createCategory(state, { name: 'اول' });
@@ -188,24 +215,24 @@ test('reorderCategories moves categories forward and backward accurately', () =>
   const c3 = createCategory(state, { name: 'سوم' });
   state = c3.state;
 
-  // createCategory prepends, so order is [سوم, دوم, اول]
+  // createCategory appends, so order is [اول, دوم, سوم]
   assert.deepEqual(
     state.categories.map((c) => c.name),
-    ['سوم', 'دوم', 'اول']
+    ['اول', 'دوم', 'سوم']
   );
 
-  // Move 'سوم' (index 0) to 'اول' (index 2) -> [دوم, اول, سوم]
-  state = reorderCategories(state, c3.created!.id, c1.created!.id);
+  // Move 'اول' (index 0) to 'سوم' (index 2) -> [دوم, سوم, اول]
+  state = reorderCategories(state, c1.created!.id, c3.created!.id);
   assert.deepEqual(
     state.categories.map((c) => c.name),
-    ['دوم', 'اول', 'سوم']
+    ['دوم', 'سوم', 'اول']
   );
 
-  // Move 'سوم' (index 2) back to 'دوم' (index 0) -> [سوم, دوم, اول]
-  state = reorderCategories(state, c3.created!.id, c2.created!.id);
+  // Move 'اول' (index 2) back to 'دوم' (index 0) -> [اول, دوم, سوم]
+  state = reorderCategories(state, c1.created!.id, c2.created!.id);
   assert.deepEqual(
     state.categories.map((c) => c.name),
-    ['سوم', 'دوم', 'اول']
+    ['اول', 'دوم', 'سوم']
   );
 });
 
