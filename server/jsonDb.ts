@@ -40,11 +40,11 @@ export const DEFAULT_WORKSPACE: WorkspaceState = {
 
 export const DEFAULT_ACTIVE_TIMER: ActiveTimerRecord = {
   status: 'idle',
-  inputHours: 0,
-  inputMinutes: 25,
-  inputSeconds: 0,
-  plannedSeconds: 1500,
-  remainingSeconds: 1500,
+  inputHours: 1,
+  inputMinutes: 5,
+  inputSeconds: 20,
+  plannedSeconds: 3920,
+  remainingSeconds: 3920,
   startedAtMs: null,
   accumulatedFocusedMs: 0,
   lastResumeMs: null,

@@ -37,6 +37,7 @@ import {
   clampTimeInputs,
   deleteSessionsForDay,
   formatDurationPersian,
+  formatPersianDate,
   reconcileDailySummaries,
   recordFocusSession,
   toLocalDateKey,
@@ -135,11 +136,11 @@ function triggerBrowserNotification(durationLabel: string) {
 
 const INITIAL_TIMER_STATE: ActiveTimerState = {
   status: 'idle',
-  inputHours: 0,
-  inputMinutes: 25,
-  inputSeconds: 0,
-  plannedSeconds: 1500,
-  remainingSeconds: 1500,
+  inputHours: 1,
+  inputMinutes: 5,
+  inputSeconds: 20,
+  plannedSeconds: 3920,
+  remainingSeconds: 3920,
   startedAtMs: null,
   accumulatedFocusedMs: 0,
   lastResumeMs: null,
@@ -210,12 +211,15 @@ export default function App() {
     target?: Board;
   }>({ isOpen: false, mode: 'create' });
 
-  // Delete confirmation modal
-  const [confirmDelete, setConfirmDelete] = useState<{
-    type: 'category' | 'board';
-    id: string;
-    name: string;
-  } | null>(null);
+  // Delete confirmation modal across all entities
+  type ConfirmDeleteTarget =
+    | { type: 'category'; id: string; name: string }
+    | { type: 'board'; id: string; name: string }
+    | { type: 'task'; boardId: string; taskId: string; name: string }
+    | { type: 'note'; boardId: string; noteId: string; name: string }
+    | { type: 'focus-day'; dateKey: string; name: string };
+
+  const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteTarget | null>(null);
 
   // Notes modal active board id
   const [notesBoardId, setNotesBoardId] = useState<string | null>(null);
@@ -688,7 +692,7 @@ export default function App() {
     return undefined;
   }, []);
 
-  const handleDeleteFocusDay = useCallback((dateKey: string) => {
+  const performDeleteFocusDay = useCallback((dateKey: string) => {
     if (!dismissedDateKeysRef.current.includes(dateKey)) {
       dismissedDateKeysRef.current = [...dismissedDateKeysRef.current, dateKey];
       saveDismissedFocusDays(dismissedDateKeysRef.current);
@@ -714,6 +718,14 @@ export default function App() {
     );
     dailySummariesRef.current = nextSummaries;
     setDailySummaries(nextSummaries);
+  }, []);
+
+  const handleRequestDeleteFocusDay = useCallback((dateKey: string) => {
+    setConfirmDelete({
+      type: 'focus-day',
+      dateKey,
+      name: formatPersianDate(dateKey),
+    });
   }, []);
 
   const handleSyncDailySummaries = useCallback(
@@ -801,19 +813,33 @@ export default function App() {
   // Confirm deletion handler
   const handleConfirmDelete = useCallback(() => {
     if (!confirmDelete) return;
-    if (confirmDelete.type === 'category') {
-      setWorkspace((prev) => deleteCategory(prev, confirmDelete.id));
-      if (activeCategoryId === confirmDelete.id) {
-        setActiveCategoryId(null);
-      }
-    } else {
-      setWorkspace((prev) => deleteBoard(prev, confirmDelete.id));
-      if (notesBoardId === confirmDelete.id) {
-        setNotesBoardId(null);
-      }
+    switch (confirmDelete.type) {
+      case 'category':
+        setWorkspace((prev) => deleteCategory(prev, confirmDelete.id));
+        if (activeCategoryId === confirmDelete.id) {
+          setActiveCategoryId(null);
+        }
+        break;
+      case 'board':
+        setWorkspace((prev) => deleteBoard(prev, confirmDelete.id));
+        if (notesBoardId === confirmDelete.id) {
+          setNotesBoardId(null);
+        }
+        break;
+      case 'task':
+        setWorkspace((prev) => deleteTask(prev, confirmDelete.boardId, confirmDelete.taskId));
+        break;
+      case 'note':
+        setWorkspace((prev) =>
+          deleteBoardNote(prev, confirmDelete.boardId, confirmDelete.noteId)
+        );
+        break;
+      case 'focus-day':
+        performDeleteFocusDay(confirmDelete.dateKey);
+        break;
     }
     setConfirmDelete(null);
-  }, [confirmDelete, activeCategoryId, notesBoardId]);
+  }, [confirmDelete, activeCategoryId, notesBoardId, performDeleteFocusDay]);
 
   // Task handlers (stable via workspaceRef)
   const handleAddTask = useCallback(
@@ -853,7 +879,14 @@ export default function App() {
   );
 
   const handleDeleteTask = useCallback((boardId: string, taskId: string) => {
-    setWorkspace((prev) => deleteTask(prev, boardId, taskId));
+    const board = workspaceRef.current.boards.find((b) => b.id === boardId);
+    const task = board?.tasks.find((t) => t.id === taskId);
+    setConfirmDelete({
+      type: 'task',
+      boardId,
+      taskId,
+      name: task?.title || 'این کار',
+    });
   }, []);
 
   const handleSortTasks = useCallback((boardId: string) => {
@@ -884,7 +917,18 @@ export default function App() {
   );
 
   const handleDeleteNote = useCallback((boardId: string, noteId: string) => {
-    setWorkspace((prev) => deleteBoardNote(prev, boardId, noteId));
+    const board = workspaceRef.current.boards.find((b) => b.id === boardId);
+    const note = board?.notes.find((n) => n.id === noteId);
+    const noteLabel =
+      note?.title?.trim() ||
+      (note?.content ? note.content.slice(0, 30) : '') ||
+      'این یادداشت';
+    setConfirmDelete({
+      type: 'note',
+      boardId,
+      noteId,
+      name: noteLabel,
+    });
   }, []);
 
   const handleBackToCategories = useCallback(() => setActiveCategoryId(null), []);
@@ -963,7 +1007,7 @@ export default function App() {
           onStopAndSaveTimer={handleStopAndSaveTimer}
           onResetTimer={handleResetTimer}
           onAddManualRange={handleAddManualRange}
-          onDeleteFocusDay={handleDeleteFocusDay}
+          onDeleteFocusDay={handleRequestDeleteFocusDay}
           onSyncDailySummaries={handleSyncDailySummaries}
           onBackToCategories={handleCloseTimer}
         />
@@ -1038,12 +1082,30 @@ export default function App() {
       {/* Confirm Delete Modal */}
       <ConfirmModal
         isOpen={Boolean(confirmDelete)}
-        title={confirmDelete?.type === 'category' ? 'حذف دسته‌بندی' : 'حذف برد / پروژه'}
+        title={
+          confirmDelete?.type === 'category'
+            ? 'حذف دسته‌بندی'
+            : confirmDelete?.type === 'board'
+              ? 'حذف برد / پروژه'
+              : confirmDelete?.type === 'task'
+                ? 'حذف کار'
+                : confirmDelete?.type === 'note'
+                  ? 'حذف یادداشت'
+                  : 'حذف گزارش روز'
+        }
         message={
           confirmDelete?.type === 'category'
-            ? `آیا از حذف دسته‌بندی «${confirmDelete?.name}» مطمئن هستید؟ تمامی بردها و کارهای داخل این دسته‌بندی نیز حذف خواهند شد.`
-            : `آیا از حذف برد «${confirmDelete?.name}» و تمامی کارها و یادداشت‌های آن مطمئن هستید؟`
+            ? `آیا از حذف دسته‌بندی «${confirmDelete.name}» مطمئن هستید؟ تمامی بردها و کارهای داخل این دسته‌بندی نیز حذف خواهند شد.`
+            : confirmDelete?.type === 'board'
+              ? `آیا از حذف برد «${confirmDelete.name}» و تمامی کارها و یادداشت‌های آن مطمئن هستید؟`
+              : confirmDelete?.type === 'task'
+                ? `آیا از حذف کار «${confirmDelete.name}» مطمئن هستید؟`
+                : confirmDelete?.type === 'note'
+                  ? `آیا از حذف یادداشت «${confirmDelete.name}» مطمئن هستید؟`
+                  : `آیا از حذف گزارش و نشست‌های تمرکز روز «${confirmDelete?.name ?? ''}» مطمئن هستید؟`
         }
+        confirmLabel="بله"
+        cancelLabel="خیر"
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirmDelete(null)}
       />

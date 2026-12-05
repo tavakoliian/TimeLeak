@@ -386,6 +386,13 @@ const DailyHistorySection = memo(function DailyHistorySection({
   onSelectDate,
   onDeleteDay,
 }: DailyHistorySectionProps) {
+  const [visibleCount, setVisibleCount] = useState(5);
+  const visibleSummaries = useMemo(
+    () => dailySummaries.slice(0, visibleCount),
+    [dailySummaries, visibleCount]
+  );
+  const hasMore = visibleCount < dailySummaries.length;
+
   return (
     <section
       aria-label="گزارش روزانه ساعات متمرکز و غیرمتمرکز"
@@ -417,7 +424,7 @@ const DailyHistorySection = memo(function DailyHistorySection({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 tabular-nums">
-              {dailySummaries.map((day) => (
+              {visibleSummaries.map((day) => (
                 <tr
                   key={day.dateKey}
                   data-testid={`daily-summary-row-${day.dateKey}`}
@@ -463,6 +470,19 @@ const DailyHistorySection = memo(function DailyHistorySection({
           </table>
         )}
       </div>
+
+      {hasMore && (
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center bg-slate-50/40 dark:bg-slate-800/30">
+          <button
+            type="button"
+            data-testid="daily-history-show-more"
+            onClick={() => setVisibleCount((prev) => prev + 5)}
+            className="px-5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl shadow-2xs transition-colors"
+          >
+            نمایش بیشتر
+          </button>
+        </div>
+      )}
     </section>
   );
 });
@@ -835,9 +855,9 @@ export const TimerPage = memo(function TimerPage({
             />
           </div>
 
-          {/* Hour (left) / Minute (middle) / Second (right) Inputs */}
+          {/* Hour (left) / Minute (right) Inputs */}
           <div className="w-full max-w-lg space-y-4">
-            <div className="grid grid-cols-3 gap-3" dir="ltr">
+            <div className="grid grid-cols-2 gap-3" dir="ltr">
               <div data-testid="timer-input-hours-box">
                 <label
                   htmlFor="timer-hours"
@@ -878,40 +898,13 @@ export const TimerPage = memo(function TimerPage({
                   min={0}
                   max={59}
                   disabled={timerState.status !== 'idle'}
-                  value={timerState.inputMinutes}
+                  value={String(timerState.inputMinutes).padStart(2, '0')}
                   onChange={(e) => {
                     setInputError(null);
                     onUpdateInputs(
                       timerState.inputHours,
                       Number(e.target.value),
                       timerState.inputSeconds,
-                      timerState.label
-                    );
-                  }}
-                  className="w-full text-center py-2 px-2 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums disabled:opacity-60 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-100/20"
-                />
-              </div>
-
-              <div data-testid="timer-input-seconds-box">
-                <label
-                  htmlFor="timer-seconds"
-                  className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 text-center"
-                >
-                  ثانیه
-                </label>
-                <input
-                  id="timer-seconds"
-                  type="number"
-                  min={0}
-                  max={59}
-                  disabled={timerState.status !== 'idle'}
-                  value={timerState.inputSeconds}
-                  onChange={(e) => {
-                    setInputError(null);
-                    onUpdateInputs(
-                      timerState.inputHours,
-                      timerState.inputMinutes,
-                      Number(e.target.value),
                       timerState.label
                     );
                   }}
