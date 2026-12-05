@@ -154,17 +154,17 @@ export const BoardCard = memo(function BoardCard({
         onCardPointerDown ? (e) => onCardPointerDown(board.id, board.name, e) : undefined
       }
       onClickCapture={onCardClickCapture}
-      className={`bg-white rounded-2xl flex flex-col overflow-hidden transition-all ${
+      className={`bg-white dark:bg-slate-900 rounded-2xl flex flex-col overflow-hidden transition-all ${
         isDragging
-          ? 'opacity-50 scale-[0.985] border border-dashed border-slate-400 shadow-none'
+          ? 'opacity-50 scale-[0.985] border border-dashed border-slate-400 dark:border-slate-500 shadow-none'
           : isDropTarget
-            ? 'border border-blue-400 ring-2 ring-blue-500/80 bg-blue-50/20 shadow-[0_8px_24px_rgba(37,99,235,0.12)]'
-            : 'border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-[0_4px_14px_rgba(15,23,42,0.06)]'
+            ? 'border border-blue-400 dark:border-blue-500 ring-2 ring-blue-500/80 bg-blue-50/20 dark:bg-blue-950/30 shadow-[0_8px_24px_rgba(37,99,235,0.12)]'
+            : 'border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-[0_4px_14px_rgba(15,23,42,0.06)] dark:hover:shadow-[0_4px_14px_rgba(0,0,0,0.35)]'
       }`}
     >
       {/* Card Header: Right = Icon + Name + Red/Green Counts | Middle = Note | Left = Menu */}
       <div
-        className={`px-3.5 py-2.5 border-b border-slate-100 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-white ${
+        className={`px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-white dark:bg-slate-900 ${
           canReorder ? 'cursor-grab active:cursor-grabbing' : ''
         }`}
       >
@@ -172,7 +172,7 @@ export const BoardCard = memo(function BoardCard({
         <div className="flex items-center gap-1.5 min-w-0 justify-start">
           {canReorder && (
             <span
-              className="text-slate-300 hover:text-slate-500 transition-colors shrink-0 touch-none"
+              className="text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 transition-colors shrink-0 touch-none"
               aria-hidden="true"
               title="برای جابجایی بکشید"
             >
@@ -180,7 +180,7 @@ export const BoardCard = memo(function BoardCard({
             </span>
           )}
           <ProjectIconBadge color={board.color} icon={board.icon} size="sm" />
-          <h2 className="text-[14px] font-bold text-slate-800 truncate" title={board.name}>
+          <h2 className="text-[14px] font-bold text-slate-800 dark:text-slate-100 truncate" title={board.name}>
             {board.name}
           </h2>
 
@@ -195,8 +195,8 @@ export const BoardCard = memo(function BoardCard({
               aria-pressed={taskView === 'pending'}
               className={`inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
                 taskView === 'pending'
-                  ? 'bg-rose-100 text-rose-700 border border-rose-300 ring-1 ring-rose-300/60'
-                  : 'bg-rose-50 text-rose-600 border border-rose-200/70 hover:bg-rose-100/80'
+                  ? 'bg-rose-100 dark:bg-rose-950/90 text-rose-700 dark:text-rose-200 border border-rose-300 dark:border-rose-700 ring-1 ring-rose-300/60 dark:ring-rose-700/60'
+                  : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60 hover:bg-rose-100/80 dark:hover:bg-rose-900/60'
               }`}
             >
               {toPersianDigits(counts.pending)}
@@ -211,8 +211,8 @@ export const BoardCard = memo(function BoardCard({
               aria-pressed={taskView === 'completed'}
               className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
                 taskView === 'completed'
-                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 ring-1 ring-emerald-300/60'
-                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100/80'
+                  ? 'bg-emerald-100 dark:bg-emerald-950/90 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 ring-1 ring-emerald-300/60 dark:ring-emerald-700/60'
+                  : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60'
               }`}
             >
               <Check className="w-2.5 h-2.5 stroke-[2.5]" aria-hidden="true" />
@@ -229,8 +229,8 @@ export const BoardCard = memo(function BoardCard({
           title="یادداشت‌های این برد"
           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors shrink-0 ${
             board.notes.length > 0
-              ? 'bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100'
-              : 'text-slate-500 hover:text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200/60'
+              ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/60'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700'
           }`}
         >
           <StickyNote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -244,14 +244,13 @@ export const BoardCard = memo(function BoardCard({
 
         {/* Left Zone: Board options menu (Sort / Edit / Delete) */}
         <div className="flex items-center justify-end relative" ref={menuRef}>
-
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label={`گزینه‌های برد ${board.name}`}
             aria-expanded={menuOpen}
             title="گزینه‌های برد"
-            className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <MoreHorizontal className="w-3.5 h-3.5" />
           </button>
@@ -259,7 +258,7 @@ export const BoardCard = memo(function BoardCard({
           {menuOpen && (
             <div
               role="menu"
-              className="absolute left-0 top-full mt-1 z-20 w-40 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-xs"
+              className="absolute left-0 top-full mt-1 z-20 w-40 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg py-1 text-xs"
             >
               <button
                 type="button"
@@ -268,7 +267,7 @@ export const BoardCard = memo(function BoardCard({
                   onSortTasks(board.id);
                   setMenuOpen(false);
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 hover:bg-slate-50 transition-colors"
+                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
               >
                 <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
                 <span>مرتب‌سازی کارها</span>
@@ -280,7 +279,7 @@ export const BoardCard = memo(function BoardCard({
                   onEditBoard(board);
                   setMenuOpen(false);
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 hover:bg-slate-50 transition-colors"
+                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
               >
                 <Pencil className="w-3.5 h-3.5 text-slate-400" />
                 <span>ویرایش برد</span>
@@ -292,7 +291,7 @@ export const BoardCard = memo(function BoardCard({
                   onDeleteBoard(board);
                   setMenuOpen(false);
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-rose-600 hover:bg-rose-50 transition-colors"
+                className="w-full flex items-center gap-2 px-3 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>حذف برد</span>
@@ -305,7 +304,7 @@ export const BoardCard = memo(function BoardCard({
       {/* Card Body: Task List */}
       <div className="flex-1 min-h-[250px] max-h-[320px] overflow-y-auto board-scroll px-3.5 py-2.5">
         {visibleTasks.length === 0 ? (
-          <div className="h-full min-h-[210px] flex items-center justify-center text-xs text-slate-400 select-none">
+          <div className="h-full min-h-[210px] flex items-center justify-center text-xs text-slate-400 dark:text-slate-500 select-none">
             {normalizedQuery
               ? 'کاری با این عبارت یافت نشد'
               : taskView === 'completed'
@@ -321,7 +320,7 @@ export const BoardCard = memo(function BoardCard({
                 return (
                   <li
                     key={task.id}
-                    className="rounded-xl border border-slate-300 bg-slate-50/80 p-2.5 space-y-2"
+                    className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/80 p-2.5 space-y-2"
                   >
                     <form onSubmit={(e) => handleSaveTaskEdit(e, task.id)} className="space-y-2">
                       <input
@@ -338,7 +337,7 @@ export const BoardCard = memo(function BoardCard({
                           }
                         }}
                         aria-label="ویرایش عنوان کار"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-blue-500/30"
                       />
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -350,8 +349,8 @@ export const BoardCard = memo(function BoardCard({
                               onClick={() => setEditPriority(prio)}
                               className={`px-2 py-0.5 text-[11px] rounded-md border transition-colors ${
                                 editPriority === prio
-                                  ? 'bg-slate-900 text-white border-slate-900'
-                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                                  ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
+                                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                               }`}
                             >
                               {PRIORITY_LABELS[prio]}
@@ -365,12 +364,12 @@ export const BoardCard = memo(function BoardCard({
                           onChange={(e) => setEditDue(e.target.value)}
                           placeholder="تاریخ (مثلاً فردا)"
                           aria-label="برچسب زمان"
-                          className="w-24 px-2 py-0.5 text-[11px] rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none"
+                          className="w-24 px-2 py-0.5 text-[11px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none"
                         />
                       </div>
 
                       {editError && (
-                        <p className="text-[11px] text-rose-600" role="alert">
+                        <p className="text-[11px] text-rose-600 dark:text-rose-400" role="alert">
                           {editError}
                         </p>
                       )}
@@ -379,7 +378,7 @@ export const BoardCard = memo(function BoardCard({
                         <button
                           type="button"
                           onClick={() => setEditingTaskId(null)}
-                          className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-100"
+                          className="px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-600"
                         >
                           انصراف
                         </button>
@@ -398,7 +397,7 @@ export const BoardCard = memo(function BoardCard({
               return (
                 <li
                   key={task.id}
-                  className="group flex items-start justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-slate-50 transition-colors"
+                  className="group flex items-start justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
                 >
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     <button
@@ -410,15 +409,15 @@ export const BoardCard = memo(function BoardCard({
                           : `علامت‌گذاری «${task.title}» به عنوان انجام شده`
                       }
                       aria-pressed={task.completed}
-                      className="mt-0.5 w-5 h-5 flex items-center justify-center shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                      className="mt-0.5 w-5 h-5 flex items-center justify-center shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-blue-500"
                     >
                       {task.completed ? (
-                        <span className="w-4 h-4 rounded-full border-2 border-emerald-500 flex items-center justify-center bg-white">
+                        <span className="w-4 h-4 rounded-full border-2 border-emerald-500 flex items-center justify-center bg-white dark:bg-slate-900">
                           <span className="w-2 h-2 rounded-full bg-emerald-500" />
                         </span>
                       ) : (
                         <span
-                          className={`w-4 h-4 rounded-full border-2 transition-colors bg-white ${
+                          className={`w-4 h-4 rounded-full border-2 transition-colors bg-white dark:bg-slate-900 ${
                             PRIORITY_RING[task.priority]
                           }`}
                         />
@@ -428,7 +427,9 @@ export const BoardCard = memo(function BoardCard({
                     <div className="min-w-0 flex-1">
                       <p
                         className={`text-[13px] leading-relaxed break-words ${
-                          task.completed ? 'text-slate-400 line-through' : 'text-slate-700'
+                          task.completed
+                            ? 'text-slate-400 dark:text-slate-500 line-through'
+                            : 'text-slate-700 dark:text-slate-200'
                         }`}
                       >
                         {task.title}
@@ -438,7 +439,7 @@ export const BoardCard = memo(function BoardCard({
                           className={`inline-block mt-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-md ${
                             task.priority === 'high' && !task.completed
                               ? 'bg-rose-600 text-white'
-                              : 'bg-slate-100 text-slate-500'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                           }`}
                         >
                           {task.dueLabel}
@@ -454,7 +455,7 @@ export const BoardCard = memo(function BoardCard({
                       onClick={() => startEditingTask(task)}
                       aria-label={`ویرایش کار ${task.title}`}
                       title="ویرایش کار"
-                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -463,7 +464,7 @@ export const BoardCard = memo(function BoardCard({
                       onClick={() => onDeleteTask(board.id, task.id)}
                       aria-label={`حذف کار ${task.title}`}
                       title="حذف کار"
-                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -476,7 +477,7 @@ export const BoardCard = memo(function BoardCard({
       </div>
 
       {/* Card Footer: + افزودن کار... */}
-      <div className="border-t border-slate-100 bg-slate-50/40 px-3.5 py-2">
+      <div className="border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 px-3.5 py-2">
         {isAddingTask ? (
           <form onSubmit={handleAddSubmit} className="space-y-2 py-1">
             <input
@@ -495,11 +496,11 @@ export const BoardCard = memo(function BoardCard({
               }}
               placeholder="عنوان کار جدید را بنویسید..."
               aria-label={`عنوان کار جدید در برد ${board.name}`}
-              className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+              className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-blue-500/30"
             />
 
             {addError && (
-              <p className="text-[11px] text-rose-600" role="alert">
+              <p className="text-[11px] text-rose-600 dark:text-rose-400" role="alert">
                 {addError}
               </p>
             )}
@@ -513,8 +514,8 @@ export const BoardCard = memo(function BoardCard({
                     onClick={() => setNewTaskPriority(prio)}
                     className={`px-2 py-0.5 text-[11px] rounded-md border transition-colors ${
                       newTaskPriority === prio
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                        ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
+                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
                     {PRIORITY_LABELS[prio]}
@@ -531,13 +532,13 @@ export const BoardCard = memo(function BoardCard({
                     setAddError(null);
                   }}
                   aria-label="لغو افزودن کار"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="submit"
-                  className="px-3 py-1 text-[11px] font-semibold text-white bg-[#131B2E] hover:bg-slate-800 rounded-lg transition-colors"
+                  className="px-3 py-1 text-[11px] font-semibold text-white bg-[#131B2E] dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 rounded-lg transition-colors"
                 >
                   افزودن
                 </button>
@@ -549,7 +550,7 @@ export const BoardCard = memo(function BoardCard({
             type="button"
             onClick={() => setIsAddingTask(true)}
             aria-label={`افزودن کار جدید به ${board.name}`}
-            className="w-full flex items-center gap-1.5 py-1 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
+            className="w-full flex items-center gap-1.5 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>افزودن کار...</span>

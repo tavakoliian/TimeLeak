@@ -252,7 +252,28 @@ function computeDailyFocusStatsFromParsed(
   } else if (dateKey > todayDateKey) {
     referenceEndMs = dayStartMs;
   } else {
-    referenceEndMs = Math.min(dayEndMs, Math.max(dayStartMs, nowMs));
+    let maxSessionEndOnToday = dayStartMs;
+    for (let i = 0; i < parsedRanges.length; i++) {
+      const [s, e] = parsedRanges[i];
+      if (e <= dayStartMs || s >= dayEndMs) continue;
+      const clampedEnd = e < dayEndMs ? e : dayEndMs;
+      if (clampedEnd > maxSessionEndOnToday) {
+        maxSessionEndOnToday = clampedEnd;
+      }
+    }
+    for (let i = 0; i < activeFocusedIntervals.length; i++) {
+      const [s, e] = activeFocusedIntervals[i];
+      if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
+      if (e <= dayStartMs || s >= dayEndMs) continue;
+      const clampedEnd = e < dayEndMs ? e : dayEndMs;
+      if (clampedEnd > maxSessionEndOnToday) {
+        maxSessionEndOnToday = clampedEnd;
+      }
+    }
+    referenceEndMs = Math.min(
+      dayEndMs,
+      Math.max(dayStartMs, nowMs, maxSessionEndOnToday)
+    );
   }
 
   const elapsedIntervals: [number, number][] = [];
@@ -453,4 +474,171 @@ export function recordFocusSession(
 
 export function deleteFocusSession(sessions: FocusSession[], sessionId: string): FocusSession[] {
   return sessions.filter((s) => s.id !== sessionId);
+}
+
+export function addManualFocusRange(
+  sessions: FocusSession[],
+  params: {
+    dateKey: string;
+    startHour: number;
+    startMinute: number;
+    endHour: number;
+    endMinute: number;
+    label?: string;
+  }
+): { sessions: FocusSession[]; error?: string } {
+  const [y, m, d] = params.dateKey.split('-').map(Number);
+  if (!y || !m || !d) {
+    return { sessions, error: 'تاریخ انتخاب‌شده معتبر نیست.' };
+  }
+
+  const startHour = Number.isFinite(params.startHour) ? Math.floor(params.startHour) : -1;
+  const startMinute = Number.isFinite(params.startMinute) ? Math.floor(params.startMinute) : -1;
+  const endHour = Number.isFinite(params.endHour) ? Math.floor(params.endHour) : -1;
+  const endMinute = Number.isFinite(params.endMinute) ? Math.floor(params.endMinute) : -1;
+
+  if (startHour < 0 || startHour > 23 || startMinute < 0 || startMinute > 59) {
+    return { sessions, error: 'ساعت شروع باید بین ۰۰:۰۰ تا ۲۳:۵۹ باشد.' };
+  }
+  if (endHour < 0 || endHour > 24 || endMinute < 0 || endMinute > 59) {
+    return { sessions, error: 'ساعت پایان باید بین ۰۰:۰۱ تا ۲۴:۰۰ باشد.' };
+  }
+  if (endHour === 24 && endMinute !== 0) {
+    return { sessions, error: 'ساعت پایان نمی‌تواند از ۲۴:۰۰ بیشتر باشد.' };
+  }
+
+  const startTotalMinutes = startHour * 60 + startMinute;
+  const endTotalMinutes = endHour * 60 + endMinute;
+  if (endTotalMinutes <= startTotalMinutes) {
+    return { sessions, error: 'ساعت پایان باید بعد از ساعت شروع باشد.' };
+  }
+
+  const startedAtMs = new Date(y, m - 1, d, startHour, startMinute, 0, 0).getTime();
+  const endedAtMs = new Date(y, m - 1, d, endHour, endMinute, 0, 0).getTime();
+  const plannedSeconds = (endTotalMinutes - startTotalMinutes) * 60;
+
+  return {
+    sessions: recordFocusSession(sessions, {
+      startedAtMs,
+      endedAtMs,
+      plannedSeconds,
+      status: 'completed',
+      label: params.label,
+    }),
+  };
+}
+
+export function deleteSessionsForDay(
+  sessions: FocusSession[],
+  dateKey: string
+): FocusSession[] {
+  const bounds = getDayBoundsMs(dateKey);
+  if (!bounds) return sessions;
+  const { dayStartMs, dayEndMs } = bounds;
+
+  const next: FocusSession[] = [];
+  for (let i = 0; i < sessions.length; i++) {
+    const session = sessions[i];
+    const range = parseSessionRange(session);
+    if (!range) {
+      if (session.dateKey !== dateKey) next.push(session);
+      continue;
+    }
+
+    const [s, e] = range;
+    // Entirely outside deleted day
+    if (e <= dayStartMs || s >= dayEndMs) {
+      next.push(session);
+      continue;
+    }
+
+    // Preserve any portion before the deleted day
+    if (s < dayStartMs) {
+      const clippedEnd = dayStartMs;
+      next.push({
+        ...session,
+        id: e > dayEndMs ? `${session.id}_pre` : session.id,
+        endTimeIso: new Date(clippedEnd).toISOString(),
+        durationSeconds: Math.max(1, Math.round((clippedEnd - s) / 1000)),
+      });
+    }
+
+    // Preserve any portion after the deleted day
+    if (e > dayEndMs) {
+      const clippedStart = dayEndMs;
+      next.push({
+        ...session,
+        id: s < dayStartMs ? `${session.id}_post` : session.id,
+        dateKey: toLocalDateKey(new Date(clippedStart)),
+        startTimeIso: new Date(clippedStart).toISOString(),
+        durationSeconds: Math.max(1, Math.round((e - clippedStart) / 1000)),
+      });
+    }
+  }
+
+  return next;
+}
+
+export function reconcileDailySummaries(
+  existingSummaries: DailyFocusSummary[],
+  sessions: FocusSession[],
+  todayDateKey: string,
+  nowMs: number,
+  activeFocusedIntervals: [number, number][] = [],
+  dismissedDateKeys: readonly string[] = []
+): DailyFocusSummary[] {
+  const dismissedSet = new Set(dismissedDateKeys);
+  const dateKeys = new Set<string>();
+
+  for (let i = 0; i < existingSummaries.length; i++) {
+    const key = existingSummaries[i].dateKey;
+    if (!dismissedSet.has(key)) {
+      dateKeys.add(key);
+    }
+  }
+
+  if (!dismissedSet.has(todayDateKey)) {
+    dateKeys.add(todayDateKey);
+  }
+
+  const parsedRanges: [number, number][] = [];
+  const sessionCounts = new Map<string, number>();
+
+  for (let i = 0; i < sessions.length; i++) {
+    const range = parseSessionRange(sessions[i]);
+    if (!range) continue;
+    parsedRanges.push(range);
+
+    const s = new Date(range[0]);
+    const e = new Date(range[1]);
+    const adjustedEnd = new Date(e.getTime() - 1);
+    const cursor = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+    const lastDay = new Date(
+      adjustedEnd.getFullYear(),
+      adjustedEnd.getMonth(),
+      adjustedEnd.getDate()
+    );
+    while (cursor <= lastDay) {
+      const key = toLocalDateKey(cursor);
+      dateKeys.add(key);
+      sessionCounts.set(key, (sessionCounts.get(key) ?? 0) + 1);
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+
+  const summaries: DailyFocusSummary[] = [];
+  for (const dateKey of dateKeys) {
+    summaries.push(
+      computeDailyFocusStatsFromParsed(
+        parsedRanges,
+        sessionCounts.get(dateKey) ?? 0,
+        dateKey,
+        todayDateKey,
+        nowMs,
+        dateKey === todayDateKey ? activeFocusedIntervals : []
+      )
+    );
+  }
+
+  return summaries.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
 }

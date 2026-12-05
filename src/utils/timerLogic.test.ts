@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addManualFocusRange,
   clampTimeInputs,
   computeDailyFocusStats,
   computeDailySummaries,
   computeHourlyBreakdownForDay,
   computePastDailySummaries,
+  deleteSessionsForDay,
   formatDurationClock,
   formatDurationPersian,
+  reconcileDailySummaries,
   recordFocusSession,
   SECONDS_PER_DAY,
   toLocalDateKey,
@@ -153,4 +156,78 @@ test('computePastDailySummaries excludes today and accurately handles sessions e
   assert.equal(pastOnly[0].focusedSeconds, 7200);
   assert.equal(pastOnly[0].unfocusedSeconds, SECONDS_PER_DAY - 7200);
   assert.equal(pastOnly[0].sessionCount, 1);
+});
+
+test('addManualFocusRange validates bounds, fills chart, and updates daily summaries', () => {
+  const invalid = addManualFocusRange([], {
+    dateKey: '2026-12-05',
+    startHour: 10,
+    startMinute: 0,
+    endHour: 9,
+    endMinute: 30,
+  });
+  assert.ok(invalid.error);
+  assert.equal(invalid.sessions.length, 0);
+
+  const valid = addManualFocusRange([], {
+    dateKey: '2026-12-05',
+    startHour: 14,
+    startMinute: 30,
+    endHour: 16,
+    endMinute: 0,
+  });
+  assert.equal(valid.error, undefined);
+  assert.equal(valid.sessions.length, 1);
+
+  const breakdown = computeHourlyBreakdownForDay(valid.sessions, '2026-12-05');
+  assert.equal(breakdown[14].focusedSeconds, 1800);
+  assert.equal(breakdown[15].focusedSeconds, 3600);
+
+  // Even if current clock is 10:00 AM, manually logging 14:30-16:00 updates daily focused & unfocused accurately
+  const at1000 = new Date(2026, 11, 5, 10, 0, 0, 0).getTime();
+  const summaries = reconcileDailySummaries([], valid.sessions, '2026-12-05', at1000);
+  assert.equal(summaries.length, 1);
+  assert.equal(summaries[0].sessionCount, 1);
+  assert.equal(summaries[0].focusedSeconds, 5400);
+  assert.equal(summaries[0].unfocusedSeconds, 16 * 3600 - 5400);
+});
+
+test('reconcileDailySummaries keeps persisted past days and deleteSessionsForDay removes a day cleanly', () => {
+  const persistedPast = [
+    {
+      dateKey: '2026-12-03',
+      sessionCount: 0,
+      focusedSeconds: 0,
+      unfocusedSeconds: SECONDS_PER_DAY,
+    },
+  ];
+  const withDec4 = addManualFocusRange([], {
+    dateKey: '2026-12-04',
+    startHour: 8,
+    startMinute: 0,
+    endHour: 10,
+    endMinute: 0,
+  }).sessions;
+
+  const at1200Dec5 = new Date(2026, 11, 5, 12, 0, 0, 0).getTime();
+  const reconciled = reconcileDailySummaries(persistedPast, withDec4, '2026-12-05', at1200Dec5);
+  assert.deepEqual(
+    reconciled.map((d) => d.dateKey),
+    ['2026-12-05', '2026-12-04', '2026-12-03']
+  );
+  assert.equal(reconciled[1].focusedSeconds, 7200);
+
+  // Delete 2026-12-04
+  const afterDeleteSessions = deleteSessionsForDay(withDec4, '2026-12-04');
+  assert.equal(afterDeleteSessions.length, 0);
+  const afterDeleteSummaries = reconcileDailySummaries(
+    reconciled.filter((d) => d.dateKey !== '2026-12-04'),
+    afterDeleteSessions,
+    '2026-12-05',
+    at1200Dec5
+  );
+  assert.deepEqual(
+    afterDeleteSummaries.map((d) => d.dateKey),
+    ['2026-12-05', '2026-12-03']
+  );
 });

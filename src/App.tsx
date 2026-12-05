@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board, Category, ColorTheme, IconKey, TaskPriority, WorkspaceState } from './types/board';
-import { FocusSession } from './types/timer';
+import { DailyFocusSummary, FocusSession } from './types/timer';
 import {
   addBoardNote,
   addTask,
@@ -20,25 +20,78 @@ import {
   updateTask,
 } from './utils/boardLogic';
 import {
+  fetchDatabaseSnapshot,
   loadActiveTimerState,
+  loadDailySummaries,
+  loadDismissedFocusDays,
   loadFocusSessions,
   loadWorkspaceState,
-  saveActiveTimerState,
-  saveFocusSessions,
-  saveWorkspaceState,
+  persistActiveTimerToServer,
+  persistDailySummariesToServer,
+  persistFocusSessionsToServer,
+  persistWorkspaceToServer,
+  saveDismissedFocusDays,
 } from './utils/storage';
 import {
+  addManualFocusRange,
   clampTimeInputs,
-  deleteFocusSession,
+  deleteSessionsForDay,
   formatDurationPersian,
+  reconcileDailySummaries,
   recordFocusSession,
+  toLocalDateKey,
 } from './utils/timerLogic';
 import { CategoriesHome } from './components/CategoriesHome';
 import { BoardsWorkspace } from './components/BoardsWorkspace';
 import { EntityFormModal } from './components/EntityFormModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { BoardNotesModal } from './components/BoardNotesModal';
-import { ActiveTimerState, TimerPage } from './components/TimerPage';
+import { ActiveTimerState, ManualRangeParams, TimerPage } from './components/TimerPage';
+
+const THEME_STORAGE_KEY = 'nema_theme_v1';
+
+function getInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+    if (document.documentElement.classList.contains('dark')) return 'dark';
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'light';
+}
+
+function getActiveFocusedIntervals(
+  state: ActiveTimerState,
+  nowMs: number
+): [number, number][] {
+  if (
+    state.status === 'running' &&
+    state.currentSegmentStartMs !== null &&
+    nowMs > state.currentSegmentStartMs
+  ) {
+    return [...state.focusedSegments, [state.currentSegmentStartMs, nowMs]];
+  }
+  return state.focusedSegments;
+}
+
+function areDailySummariesEqual(
+  a: DailyFocusSummary[],
+  b: DailyFocusSummary[]
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].dateKey !== b[i].dateKey ||
+      a[i].focusedSeconds !== b[i].focusedSeconds ||
+      a[i].unfocusedSeconds !== b[i].unfocusedSeconds ||
+      a[i].sessionCount !== b[i].sessionCount
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function playCompletionChime() {
   try {
@@ -100,7 +153,20 @@ export default function App() {
   const workspaceRef = useRef<WorkspaceState>(workspace);
   workspaceRef.current = workspace;
 
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
+
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>(() => loadFocusSessions());
+  const focusSessionsRef = useRef<FocusSession[]>(focusSessions);
+  focusSessionsRef.current = focusSessions;
+
+  const [dailySummaries, setDailySummaries] = useState<DailyFocusSummary[]>(() =>
+    loadDailySummaries()
+  );
+  const dailySummariesRef = useRef<DailyFocusSummary[]>(dailySummaries);
+  dailySummariesRef.current = dailySummaries;
+
+  const dismissedDateKeysRef = useRef<string[]>(loadDismissedFocusDays());
+
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [isTimerOpen, setIsTimerOpen] = useState(false);
 
@@ -110,6 +176,25 @@ export default function App() {
   const timerStateRef = useRef<ActiveTimerState>(timerState);
   timerStateRef.current = timerState;
   const [completionNotice, setCompletionNotice] = useState<string | null>(null);
+  const [isDbLoaded, setIsDbLoaded] = useState(false);
+
+  const lastPersistedWorkspaceRef = useRef<WorkspaceState | null>(null);
+  const lastPersistedFocusRef = useRef<FocusSession[] | null>(null);
+  const lastPersistedDailySummariesRef = useRef<DailyFocusSummary[] | null>(null);
+  const hydratedTimerRef = useRef<ActiveTimerState | null>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [theme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   // Category modal state
   const [categoryModal, setCategoryModal] = useState<{
@@ -135,18 +220,83 @@ export default function App() {
   // Notes modal active board id
   const [notesBoardId, setNotesBoardId] = useState<string | null>(null);
 
+  // Hydrate initial state from server-side JSON database files
   useEffect(() => {
-    saveWorkspaceState(workspace);
-  }, [workspace]);
+    let active = true;
+    fetchDatabaseSnapshot(INITIAL_TIMER_STATE)
+      .then((snapshot) => {
+        if (!active) return;
+        const now = Date.now();
+        const todayKey = toLocalDateKey(new Date(now));
+        const activeIntervals = getActiveFocusedIntervals(snapshot.activeTimer, now);
+        const reconciledSummaries = reconcileDailySummaries(
+          snapshot.dailySummaries,
+          snapshot.focusSessions,
+          todayKey,
+          now,
+          activeIntervals,
+          dismissedDateKeysRef.current
+        );
+
+        lastPersistedWorkspaceRef.current = snapshot.workspace;
+        lastPersistedFocusRef.current = snapshot.focusSessions;
+        lastPersistedDailySummariesRef.current = areDailySummariesEqual(
+          snapshot.dailySummaries,
+          reconciledSummaries
+        )
+          ? reconciledSummaries
+          : snapshot.dailySummaries;
+        hydratedTimerRef.current = snapshot.activeTimer;
+
+        workspaceRef.current = snapshot.workspace;
+        focusSessionsRef.current = snapshot.focusSessions;
+        dailySummariesRef.current = reconciledSummaries;
+        timerStateRef.current = snapshot.activeTimer;
+
+        setWorkspace(snapshot.workspace);
+        setFocusSessions(snapshot.focusSessions);
+        setDailySummaries(reconciledSummaries);
+        setTimerState(snapshot.activeTimer);
+        setIsDbLoaded(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setIsDbLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
-    saveFocusSessions(focusSessions);
-  }, [focusSessions]);
+    if (!isDbLoaded || workspace === lastPersistedWorkspaceRef.current) return;
+    lastPersistedWorkspaceRef.current = workspace;
+    persistWorkspaceToServer(workspace);
+  }, [workspace, isDbLoaded]);
+
+  useEffect(() => {
+    if (!isDbLoaded || focusSessions === lastPersistedFocusRef.current) return;
+    lastPersistedFocusRef.current = focusSessions;
+    persistFocusSessionsToServer(focusSessions);
+  }, [focusSessions, isDbLoaded]);
+
+  useEffect(() => {
+    if (!isDbLoaded || dailySummaries === lastPersistedDailySummariesRef.current) return;
+    lastPersistedDailySummariesRef.current = dailySummaries;
+    persistDailySummariesToServer(dailySummaries);
+  }, [dailySummaries, isDbLoaded]);
 
   // Persist active/paused timer state without writing on every 1s remainingSeconds tick
   useEffect(() => {
-    saveActiveTimerState(timerStateRef.current);
+    if (!isDbLoaded) return;
+    if (hydratedTimerRef.current === timerStateRef.current) {
+      hydratedTimerRef.current = null;
+      return;
+    }
+    hydratedTimerRef.current = null;
+    persistActiveTimerToServer(timerStateRef.current);
   }, [
+    isDbLoaded,
     timerState.status,
     timerState.inputHours,
     timerState.inputMinutes,
@@ -204,23 +354,44 @@ export default function App() {
           ]);
         }
 
-        setFocusSessions((oldSessions) => {
-          let next = oldSessions;
-          for (const [segStart, segEnd] of segmentsToSave) {
-            next = recordFocusSession(next, {
-              startedAtMs: segStart,
-              endedAtMs: segEnd,
-              plannedSeconds: current.plannedSeconds,
-              status: 'completed',
-              label: current.label,
-            });
-          }
-          return next;
-        });
+        let nextSessions = focusSessionsRef.current;
+        for (const [segStart, segEnd] of segmentsToSave) {
+          nextSessions = recordFocusSession(nextSessions, {
+            startedAtMs: segStart,
+            endedAtMs: segEnd,
+            plannedSeconds: current.plannedSeconds,
+            status: 'completed',
+            label: current.label,
+          });
+        }
+        const todayKey = toLocalDateKey(new Date(now));
+        const affectedKeys = new Set<string>([todayKey]);
+        for (const [segStart, segEnd] of segmentsToSave) {
+          affectedKeys.add(toLocalDateKey(new Date(segStart)));
+          affectedKeys.add(toLocalDateKey(new Date(segEnd)));
+        }
+        dismissedDateKeysRef.current = dismissedDateKeysRef.current.filter(
+          (k) => !affectedKeys.has(k)
+        );
+        saveDismissedFocusDays(dismissedDateKeysRef.current);
+
+        focusSessionsRef.current = nextSessions;
+        setFocusSessions(nextSessions);
+
+        const nextSummaries = reconcileDailySummaries(
+          dailySummariesRef.current,
+          nextSessions,
+          todayKey,
+          now,
+          [],
+          dismissedDateKeysRef.current
+        );
+        dailySummariesRef.current = nextSummaries;
+        setDailySummaries(nextSummaries);
 
         const durationText = formatDurationPersian(current.plannedSeconds);
         setCompletionNotice(
-          `زمان تمرکز (${durationText}) به پایان رسید و در جدول تمرکز ذخیره شد.`
+          `زمان تمرکز (${durationText}) به پایان رسید و در گزارش تمرکز ذخیره شد.`
         );
         playCompletionChime();
         triggerBrowserNotification(durationText);
@@ -334,6 +505,22 @@ export default function App() {
     }
 
     const now = Date.now();
+    const todayKey = toLocalDateKey(new Date(now));
+    if (dismissedDateKeysRef.current.includes(todayKey)) {
+      dismissedDateKeysRef.current = dismissedDateKeysRef.current.filter((k) => k !== todayKey);
+      saveDismissedFocusDays(dismissedDateKeysRef.current);
+      const nextSummaries = reconcileDailySummaries(
+        dailySummariesRef.current,
+        focusSessionsRef.current,
+        todayKey,
+        now,
+        [],
+        dismissedDateKeysRef.current
+      );
+      dailySummariesRef.current = nextSummaries;
+      setDailySummaries(nextSummaries);
+    }
+
     setCompletionNotice(null);
     setTimerState((prev) => ({
       ...prev,
@@ -397,19 +584,41 @@ export default function App() {
       segmentsToSave.push([fallbackStart, Math.max(fallbackStart + 1000, now)]);
     }
 
-    setFocusSessions((prev) => {
-      let next = prev;
-      for (const [segStart, segEnd] of segmentsToSave) {
-        next = recordFocusSession(next, {
-          startedAtMs: segStart,
-          endedAtMs: segEnd,
-          plannedSeconds: current.plannedSeconds,
-          status: 'stopped',
-          label: current.label,
-        });
-      }
-      return next;
-    });
+    let nextSessions = focusSessionsRef.current;
+    for (const [segStart, segEnd] of segmentsToSave) {
+      nextSessions = recordFocusSession(nextSessions, {
+        startedAtMs: segStart,
+        endedAtMs: segEnd,
+        plannedSeconds: current.plannedSeconds,
+        status: 'stopped',
+        label: current.label,
+      });
+    }
+
+    const todayKey = toLocalDateKey(new Date(now));
+    const affectedKeys = new Set<string>([todayKey]);
+    for (const [segStart, segEnd] of segmentsToSave) {
+      affectedKeys.add(toLocalDateKey(new Date(segStart)));
+      affectedKeys.add(toLocalDateKey(new Date(segEnd)));
+    }
+    dismissedDateKeysRef.current = dismissedDateKeysRef.current.filter(
+      (k) => !affectedKeys.has(k)
+    );
+    saveDismissedFocusDays(dismissedDateKeysRef.current);
+
+    focusSessionsRef.current = nextSessions;
+    setFocusSessions(nextSessions);
+
+    const nextSummaries = reconcileDailySummaries(
+      dailySummariesRef.current,
+      nextSessions,
+      todayKey,
+      now,
+      [],
+      dismissedDateKeysRef.current
+    );
+    dailySummariesRef.current = nextSummaries;
+    setDailySummaries(nextSummaries);
 
     const clamped = clampTimeInputs(
       current.inputHours,
@@ -450,10 +659,82 @@ export default function App() {
   }, []);
 
   const handleDismissNotice = useCallback(() => setCompletionNotice(null), []);
-  const handleDeleteSession = useCallback(
-    (id: string) => setFocusSessions((prev) => deleteFocusSession(prev, id)),
+
+  const handleAddManualRange = useCallback((params: ManualRangeParams) => {
+    const result = addManualFocusRange(focusSessionsRef.current, params);
+    if (result.error) return result.error;
+
+    dismissedDateKeysRef.current = dismissedDateKeysRef.current.filter(
+      (k) => k !== params.dateKey
+    );
+    saveDismissedFocusDays(dismissedDateKeysRef.current);
+
+    focusSessionsRef.current = result.sessions;
+    setFocusSessions(result.sessions);
+
+    const now = Date.now();
+    const todayKey = toLocalDateKey(new Date(now));
+    const activeIntervals = getActiveFocusedIntervals(timerStateRef.current, now);
+    const nextSummaries = reconcileDailySummaries(
+      dailySummariesRef.current,
+      result.sessions,
+      todayKey,
+      now,
+      activeIntervals,
+      dismissedDateKeysRef.current
+    );
+    dailySummariesRef.current = nextSummaries;
+    setDailySummaries(nextSummaries);
+    return undefined;
+  }, []);
+
+  const handleDeleteFocusDay = useCallback((dateKey: string) => {
+    if (!dismissedDateKeysRef.current.includes(dateKey)) {
+      dismissedDateKeysRef.current = [...dismissedDateKeysRef.current, dateKey];
+      saveDismissedFocusDays(dismissedDateKeysRef.current);
+    }
+
+    const nextSessions = deleteSessionsForDay(focusSessionsRef.current, dateKey);
+    focusSessionsRef.current = nextSessions;
+    setFocusSessions(nextSessions);
+
+    const now = Date.now();
+    const todayKey = toLocalDateKey(new Date(now));
+    const activeIntervals = getActiveFocusedIntervals(timerStateRef.current, now);
+    const filteredSummaries = dailySummariesRef.current.filter(
+      (d) => d.dateKey !== dateKey
+    );
+    const nextSummaries = reconcileDailySummaries(
+      filteredSummaries,
+      nextSessions,
+      todayKey,
+      now,
+      activeIntervals,
+      dismissedDateKeysRef.current
+    );
+    dailySummariesRef.current = nextSummaries;
+    setDailySummaries(nextSummaries);
+  }, []);
+
+  const handleSyncDailySummaries = useCallback(
+    (nowMs: number, activeIntervals: [number, number][]) => {
+      const todayKey = toLocalDateKey(new Date(nowMs));
+      const nextSummaries = reconcileDailySummaries(
+        dailySummariesRef.current,
+        focusSessionsRef.current,
+        todayKey,
+        nowMs,
+        activeIntervals,
+        dismissedDateKeysRef.current
+      );
+      if (!areDailySummariesEqual(dailySummariesRef.current, nextSummaries)) {
+        dailySummariesRef.current = nextSummaries;
+        setDailySummaries(nextSummaries);
+      }
+    },
     []
   );
+
   const handleCloseTimer = useCallback(() => setIsTimerOpen(false), []);
   const handleOpenTimer = useCallback(() => setIsTimerOpen(true), []);
 
@@ -653,13 +934,27 @@ export default function App() {
     []
   );
 
+  if (!isDbLoaded) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F3F5F8] dark:bg-slate-950">
+        <div className="flex items-center gap-3 px-5 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs text-xs font-medium text-slate-600 dark:text-slate-300">
+          <span className="w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-700 border-t-slate-800 dark:border-t-slate-200 animate-spin" />
+          <span>در حال بارگذاری اطلاعات...</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       {isTimerOpen ? (
         <TimerPage
           sessions={focusSessions}
+          dailySummaries={dailySummaries}
           timerState={timerState}
           completionNotice={completionNotice}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           onDismissNotice={handleDismissNotice}
           onUpdateInputs={handleUpdateTimerInputs}
           onStartTimer={handleStartTimer}
@@ -667,13 +962,17 @@ export default function App() {
           onResumeTimer={handleResumeTimer}
           onStopAndSaveTimer={handleStopAndSaveTimer}
           onResetTimer={handleResetTimer}
-          onDeleteSession={handleDeleteSession}
+          onAddManualRange={handleAddManualRange}
+          onDeleteFocusDay={handleDeleteFocusDay}
+          onSyncDailySummaries={handleSyncDailySummaries}
           onBackToCategories={handleCloseTimer}
         />
       ) : activeCategory ? (
         <BoardsWorkspace
           category={activeCategory}
           boards={activeCategoryBoards}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           onBackToCategories={handleBackToCategories}
           onOpenCreateBoard={handleOpenCreateBoard}
           onEditBoard={handleEditBoard}
@@ -691,6 +990,8 @@ export default function App() {
           categories={workspace.categories}
           boards={workspace.boards}
           isTimerRunning={timerState.status === 'running'}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           onSelectCategory={handleSelectCategory}
           onOpenCreateCategory={handleOpenCreateCategory}
           onEditCategory={handleEditCategory}

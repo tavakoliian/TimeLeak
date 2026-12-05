@@ -78,20 +78,20 @@ export const BoardNotesModal = memo(function BoardNotesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/70 backdrop-blur-[2px] p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="board-notes-title"
     >
-      <div className="w-full max-w-xl bg-white rounded-2xl border border-slate-200 shadow-xl flex flex-col max-h-[85vh] overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
+      <div className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl flex flex-col max-h-[85vh] overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
             <ProjectIconBadge color={board.color} icon={board.icon} size="md" />
             <div>
-              <h2 id="board-notes-title" className="text-base font-bold text-slate-900">
+              <h2 id="board-notes-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
                 یادداشت‌های برد «{board.name}»
               </h2>
-              <p className="text-xs text-slate-500 tabular-nums">
+              <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                 {board.notes.length > 0
                   ? `${toPersianDigits(board.notes.length)} یادداشت ثبت شده`
                   : 'هنوز یادداشتی ثبت نشده است'}
@@ -103,7 +103,7 @@ export const BoardNotesModal = memo(function BoardNotesModal({
             type="button"
             onClick={onClose}
             aria-label="بستن یادداشت‌ها"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -113,10 +113,10 @@ export const BoardNotesModal = memo(function BoardNotesModal({
           {/* Add Note Form */}
           <form
             onSubmit={handleCreate}
-            className="bg-amber-50/50 border border-amber-200/80 rounded-xl p-4 space-y-3"
+            className="bg-amber-50/50 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/60 rounded-xl p-4 space-y-3"
           >
-            <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
-              <StickyNote className="w-4 h-4 text-amber-600" />
+            <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-300">
+              <StickyNote className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>افزودن یادداشت جدید</span>
             </div>
 
@@ -126,7 +126,7 @@ export const BoardNotesModal = memo(function BoardNotesModal({
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="عنوان یادداشت (اختیاری)"
               aria-label="عنوان یادداشت جدید"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-amber-200/80 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-amber-200/80 dark:border-amber-800/60 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
             />
 
             <textarea
@@ -138,11 +138,11 @@ export const BoardNotesModal = memo(function BoardNotesModal({
               }}
               placeholder="متن یادداشت، نکات جلسه یا لینک‌های مرتبط با این برد را اینجا بنویسید..."
               aria-label="متن یادداشت جدید"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-amber-200/80 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30 resize-y"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-amber-200/80 dark:border-amber-800/60 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30 resize-y"
             />
 
             {addError && (
-              <p className="text-xs text-rose-600" role="alert">
+              <p className="text-xs text-rose-600 dark:text-rose-400" role="alert">
                 {addError}
               </p>
             )}
@@ -150,7 +150,7 @@ export const BoardNotesModal = memo(function BoardNotesModal({
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#131B2E] hover:bg-slate-800 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#131B2E] dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 rounded-lg transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>ثبت یادداشت</span>
@@ -161,7 +161,7 @@ export const BoardNotesModal = memo(function BoardNotesModal({
           {/* Existing Notes List */}
           <div className="space-y-3">
             {board.notes.length === 0 ? (
-              <div className="text-center py-8 text-sm text-slate-400">
+              <div className="text-center py-8 text-sm text-slate-400 dark:text-slate-500">
                 هیچ یادداشتی برای این برد وجود ندارد. از کادر بالا اولین یادداشت را بنویسید.
               </div>
             ) : (
@@ -170,7 +170,7 @@ export const BoardNotesModal = memo(function BoardNotesModal({
                 return (
                   <div
                     key={note.id}
-                    className="rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300"
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/60 p-4 transition-colors hover:border-slate-300 dark:hover:border-slate-700"
                   >
                     {isEditing ? (
                       <div className="space-y-2.5">
@@ -180,7 +180,7 @@ export const BoardNotesModal = memo(function BoardNotesModal({
                           onChange={(e) => setEditTitle(e.target.value)}
                           placeholder="عنوان یادداشت (اختیاری)"
                           aria-label="ویرایش عنوان یادداشت"
-                          className="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                          className="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-blue-500/30"
                         />
                         <textarea
                           rows={3}
@@ -190,10 +190,10 @@ export const BoardNotesModal = memo(function BoardNotesModal({
                             if (editError) setEditError(null);
                           }}
                           aria-label="ویرایش متن یادداشت"
-                          className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/15 resize-y"
+                          className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-blue-500/30 resize-y"
                         />
                         {editError && (
-                          <p className="text-xs text-rose-600" role="alert">
+                          <p className="text-xs text-rose-600 dark:text-rose-400" role="alert">
                             {editError}
                           </p>
                         )}
@@ -201,7 +201,7 @@ export const BoardNotesModal = memo(function BoardNotesModal({
                           <button
                             type="button"
                             onClick={() => setEditingNoteId(null)}
-                            className="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                            className="px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg"
                           >
                             انصراف
                           </button>
@@ -220,9 +220,9 @@ export const BoardNotesModal = memo(function BoardNotesModal({
                         <div className="flex items-start justify-between gap-2 mb-1.5">
                           <div>
                             {note.title && (
-                              <h3 className="text-sm font-bold text-slate-800">{note.title}</h3>
+                              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">{note.title}</h3>
                             )}
-                            <span className="text-[11px] text-slate-400 tabular-nums">
+                            <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
                               {formatNoteDate(note.updatedAt)}
                             </span>
                           </div>
@@ -231,7 +231,7 @@ export const BoardNotesModal = memo(function BoardNotesModal({
                               type="button"
                               onClick={() => startEditing(note)}
                               aria-label={`ویرایش یادداشت ${note.title || note.content.slice(0, 15)}`}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -239,13 +239,13 @@ export const BoardNotesModal = memo(function BoardNotesModal({
                               type="button"
                               onClick={() => onDeleteNote(board.id, note.id)}
                               aria-label={`حذف یادداشت ${note.title || note.content.slice(0, 15)}`}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
-                        <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
+                        <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                           {note.content}
                         </p>
                       </div>

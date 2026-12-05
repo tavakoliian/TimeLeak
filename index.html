@@ -21,8 +21,15 @@
       href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      try {
+        if (localStorage.getItem('nema_theme_v1') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    </script>
   </head>
-  <body class="bg-[#F3F5F8] text-slate-900 antialiased selection:bg-slate-900 selection:text-white">
+  <body class="bg-[#F3F5F8] dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-slate-900 selection:text-white dark:selection:bg-blue-500">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
