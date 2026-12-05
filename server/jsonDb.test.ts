@@ -74,12 +74,21 @@ test('createJsonDatabase initializes JSON files and persists data across fresh i
       },
     ]);
 
+    const hourly = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      focusedSeconds: hour === 8 ? 600 : 0,
+      unfocusedSeconds: hour === 8 ? 3000 : 3600,
+      fillPercent: hour === 8 ? (600 / 3600) * 100 : 0,
+      segments: hour === 8 ? [{ startMinute: 0, endMinute: 10 }] : [],
+    }));
+
     await db1.saveDailySummaries([
       {
         dateKey: '2026-12-05',
         sessionCount: 1,
         focusedSeconds: 600,
         unfocusedSeconds: 85800,
+        hourlyBreakdown: hourly,
       },
     ]);
 
@@ -107,6 +116,8 @@ test('createJsonDatabase initializes JSON files and persists data across fresh i
     assert.equal(reopened.focusSessions[0].label, 'تمرکز کدنویسی');
     assert.equal(reopened.dailySummaries.length, 1);
     assert.equal(reopened.dailySummaries[0].focusedSeconds, 600);
+    assert.equal(reopened.dailySummaries[0].hourlyBreakdown?.length, 24);
+    assert.equal(reopened.dailySummaries[0].hourlyBreakdown?.[8].focusedSeconds, 600);
     assert.equal(reopened.activeTimer.status, 'running');
     assert.equal(reopened.activeTimer.label, 'کار عمیق');
   } finally {
@@ -145,6 +156,19 @@ test('payload validators reject malformed workspace, focus session, and timer in
         sessionCount: 1,
         focusedSeconds: 100,
         unfocusedSeconds: 100,
+      },
+    ]),
+    null
+  );
+
+  assert.equal(
+    validateDailySummariesPayload([
+      {
+        dateKey: '2026-12-05',
+        sessionCount: 1,
+        focusedSeconds: 100,
+        unfocusedSeconds: 100,
+        hourlyBreakdown: [{ hour: 0 }],
       },
     ]),
     null

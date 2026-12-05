@@ -29,4 +29,5 @@ export interface DailyFocusSummary {
   focusedSeconds: number;
   unfocusedSeconds: number;
   sessionCount: number;
+  hourlyBreakdown?: HourlyBreakdown[];
 }

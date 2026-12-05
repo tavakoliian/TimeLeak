@@ -147,8 +147,8 @@ export function getSessionsIntersectingDay(
   });
 }
 
-export function computeHourlyBreakdownForDay(
-  sessions: FocusSession[],
+function computeHourlyBreakdownFromParsed(
+  parsedRanges: [number, number][],
   dateKey: string,
   activeFocusedIntervals: [number, number][] = []
 ): HourlyBreakdown[] {
@@ -166,10 +166,8 @@ export function computeHourlyBreakdownForDay(
   const { dayStartMs, dayEndMs } = bounds;
   const dayIntervals: [number, number][] = [];
 
-  for (let i = 0; i < sessions.length; i++) {
-    const range = parseSessionRange(sessions[i]);
-    if (!range) continue;
-    const [s, e] = range;
+  for (let i = 0; i < parsedRanges.length; i++) {
+    const [s, e] = parsedRanges[i];
     if (e <= dayStartMs || s >= dayEndMs) continue;
     dayIntervals.push([s > dayStartMs ? s : dayStartMs, e < dayEndMs ? e : dayEndMs]);
   }
@@ -225,6 +223,41 @@ export function computeHourlyBreakdownForDay(
   }
 
   return result;
+}
+
+export function computeHourlyBreakdownForDay(
+  sessions: FocusSession[],
+  dateKey: string,
+  activeFocusedIntervals: [number, number][] = []
+): HourlyBreakdown[] {
+  const parsedRanges: [number, number][] = [];
+  for (let i = 0; i < sessions.length; i++) {
+    const range = parseSessionRange(sessions[i]);
+    if (range) parsedRanges.push(range);
+  }
+  return computeHourlyBreakdownFromParsed(parsedRanges, dateKey, activeFocusedIntervals);
+}
+
+export function getHourlyBreakdownForSummary(
+  summary: DailyFocusSummary,
+  sessions: FocusSession[],
+  todayDateKey: string,
+  activeFocusedIntervals: [number, number][] = []
+): HourlyBreakdown[] {
+  const daySessions = getSessionsIntersectingDay(sessions, summary.dateKey);
+  const hasActiveOverlap =
+    summary.dateKey === todayDateKey && activeFocusedIntervals.length > 0;
+  if (daySessions.length > 0 || hasActiveOverlap) {
+    return computeHourlyBreakdownForDay(
+      daySessions,
+      summary.dateKey,
+      summary.dateKey === todayDateKey ? activeFocusedIntervals : []
+    );
+  }
+  if (summary.hourlyBreakdown && summary.hourlyBreakdown.length === 24) {
+    return summary.hourlyBreakdown;
+  }
+  return computeHourlyBreakdownFromParsed([], summary.dateKey, []);
 }
 
 function computeDailyFocusStatsFromParsed(
@@ -303,11 +336,18 @@ function computeDailyFocusStatsFromParsed(
   const focusedSeconds = Math.min(elapsedSecondsInDay, Math.round(focusedMs / 1000));
   const unfocusedSeconds = Math.max(0, elapsedSecondsInDay - focusedSeconds);
 
+  const hourlyBreakdown = computeHourlyBreakdownFromParsed(
+    parsedRanges,
+    dateKey,
+    dateKey === todayDateKey ? activeFocusedIntervals : []
+  );
+
   return {
     dateKey,
     focusedSeconds,
     unfocusedSeconds,
     sessionCount: sessionCountForDay,
+    hourlyBreakdown,
   };
 }
 
@@ -588,12 +628,14 @@ export function reconcileDailySummaries(
   dismissedDateKeys: readonly string[] = []
 ): DailyFocusSummary[] {
   const dismissedSet = new Set(dismissedDateKeys);
+  const existingByDate = new Map<string, DailyFocusSummary>();
   const dateKeys = new Set<string>();
 
   for (let i = 0; i < existingSummaries.length; i++) {
-    const key = existingSummaries[i].dateKey;
-    if (!dismissedSet.has(key)) {
-      dateKeys.add(key);
+    const entry = existingSummaries[i];
+    if (!dismissedSet.has(entry.dateKey)) {
+      dateKeys.add(entry.dateKey);
+      existingByDate.set(entry.dateKey, entry);
     }
   }
 
@@ -628,10 +670,27 @@ export function reconcileDailySummaries(
 
   const summaries: DailyFocusSummary[] = [];
   for (const dateKey of dateKeys) {
+    const count = sessionCounts.get(dateKey) ?? 0;
+    const existing = existingByDate.get(dateKey);
+
+    if (count === 0 && dateKey !== todayDateKey && existing) {
+      summaries.push({
+        dateKey: existing.dateKey,
+        focusedSeconds: existing.focusedSeconds,
+        unfocusedSeconds: existing.unfocusedSeconds,
+        sessionCount: existing.sessionCount,
+        hourlyBreakdown:
+          existing.hourlyBreakdown && existing.hourlyBreakdown.length === 24
+            ? existing.hourlyBreakdown
+            : computeHourlyBreakdownFromParsed([], dateKey, []),
+      });
+      continue;
+    }
+
     summaries.push(
       computeDailyFocusStatsFromParsed(
         parsedRanges,
-        sessionCounts.get(dateKey) ?? 0,
+        count,
         dateKey,
         todayDateKey,
         nowMs,

@@ -2,7 +2,7 @@ import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Board, Category, ColorTheme, IconKey, TaskPriority, WorkspaceState } from '../src/types/board.ts';
-import type { DailyFocusSummary, FocusSession } from '../src/types/timer.ts';
+import type { DailyFocusSummary, FocusSession, HourlyBreakdown, HourSegment } from '../src/types/timer.ts';
 
 export interface ActiveTimerRecord {
   status: 'idle' | 'running' | 'paused';
@@ -213,6 +213,64 @@ export function validateFocusSessionsPayload(raw: unknown): FocusSession[] | nul
   return sessions;
 }
 
+function validateHourlyBreakdownArray(raw: unknown): HourlyBreakdown[] | null | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw) || raw.length !== 24) return null;
+
+  const list: HourlyBreakdown[] = [];
+  for (let expectedHour = 0; expectedHour < 24; expectedHour++) {
+    const item = raw[expectedHour];
+    if (!isPlainObject(item)) return null;
+    const hour = asFiniteNumber(item.hour);
+    const focusedSeconds = asFiniteNumber(item.focusedSeconds);
+    const unfocusedSeconds = asFiniteNumber(item.unfocusedSeconds);
+    const fillPercent = asFiniteNumber(item.fillPercent);
+
+    if (
+      hour !== expectedHour ||
+      focusedSeconds === null ||
+      unfocusedSeconds === null ||
+      fillPercent === null ||
+      focusedSeconds < 0 ||
+      focusedSeconds > 3600 ||
+      unfocusedSeconds < 0 ||
+      unfocusedSeconds > 3600 ||
+      fillPercent < 0 ||
+      fillPercent > 100 ||
+      !Array.isArray(item.segments)
+    ) {
+      return null;
+    }
+
+    const segments: HourSegment[] = [];
+    for (const seg of item.segments) {
+      if (!isPlainObject(seg)) return null;
+      const startMinute = asFiniteNumber(seg.startMinute);
+      const endMinute = asFiniteNumber(seg.endMinute);
+      if (
+        startMinute === null ||
+        endMinute === null ||
+        startMinute < 0 ||
+        endMinute > 60 ||
+        endMinute < startMinute
+      ) {
+        return null;
+      }
+      segments.push({ startMinute, endMinute });
+    }
+
+    list.push({
+      hour: expectedHour,
+      focusedSeconds: Math.round(focusedSeconds),
+      unfocusedSeconds: Math.round(unfocusedSeconds),
+      fillPercent,
+      segments,
+    });
+  }
+
+  return list;
+}
+
 export function validateDailySummariesPayload(raw: unknown): DailyFocusSummary[] | null {
   if (!Array.isArray(raw)) return null;
   const summaries: DailyFocusSummary[] = [];
@@ -224,6 +282,7 @@ export function validateDailySummariesPayload(raw: unknown): DailyFocusSummary[]
     const focusedSeconds = asFiniteNumber(item.focusedSeconds);
     const unfocusedSeconds = asFiniteNumber(item.unfocusedSeconds);
     const sessionCount = asFiniteNumber(item.sessionCount);
+    const hourlyBreakdown = validateHourlyBreakdownArray(item.hourlyBreakdown);
 
     if (
       !dateKey ||
@@ -234,7 +293,8 @@ export function validateDailySummariesPayload(raw: unknown): DailyFocusSummary[]
       sessionCount === null ||
       focusedSeconds < 0 ||
       unfocusedSeconds < 0 ||
-      sessionCount < 0
+      sessionCount < 0 ||
+      hourlyBreakdown === null
     ) {
       return null;
     }
@@ -245,6 +305,7 @@ export function validateDailySummariesPayload(raw: unknown): DailyFocusSummary[]
       focusedSeconds: Math.round(focusedSeconds),
       unfocusedSeconds: Math.round(unfocusedSeconds),
       sessionCount: Math.trunc(sessionCount),
+      ...(hourlyBreakdown ? { hourlyBreakdown } : {}),
     });
   }
 

@@ -90,6 +90,14 @@ function areDailySummariesEqual(
     ) {
       return false;
     }
+    const ah = a[i].hourlyBreakdown;
+    const bh = b[i].hourlyBreakdown;
+    if ((ah?.length ?? 0) !== (bh?.length ?? 0)) return false;
+    if (ah && bh) {
+      for (let h = 0; h < ah.length; h++) {
+        if (ah[h].focusedSeconds !== bh[h].focusedSeconds) return false;
+      }
+    }
   }
   return true;
 }

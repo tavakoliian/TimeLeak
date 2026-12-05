@@ -10,6 +10,7 @@ import {
   deleteSessionsForDay,
   formatDurationClock,
   formatDurationPersian,
+  getHourlyBreakdownForSummary,
   reconcileDailySummaries,
   recordFocusSession,
   SECONDS_PER_DAY,
@@ -230,4 +231,34 @@ test('reconcileDailySummaries keeps persisted past days and deleteSessionsForDay
     afterDeleteSummaries.map((d) => d.dateKey),
     ['2026-12-05', '2026-12-03']
   );
+});
+
+test('reconcileDailySummaries stores 24h hourlyBreakdown and getHourlyBreakdownForSummary preserves stored charts', () => {
+  const withDec4 = addManualFocusRange([], {
+    dateKey: '2026-12-04',
+    startHour: 9,
+    startMinute: 0,
+    endHour: 10,
+    endMinute: 30,
+  }).sessions;
+
+  const at1200Dec5 = new Date(2026, 11, 5, 12, 0, 0, 0).getTime();
+  const summaries = reconcileDailySummaries([], withDec4, '2026-12-05', at1200Dec5);
+  const dec4 = summaries.find((d) => d.dateKey === '2026-12-04');
+  assert.ok(dec4?.hourlyBreakdown);
+  assert.equal(dec4.hourlyBreakdown.length, 24);
+  assert.equal(dec4.hourlyBreakdown[9].focusedSeconds, 3600);
+  assert.equal(dec4.hourlyBreakdown[10].focusedSeconds, 1800);
+
+  // Even when querying with no raw sessions array, getHourlyBreakdownForSummary uses persisted hourlyBreakdown
+  const reconciledFromSummaryOnly = reconcileDailySummaries(
+    [dec4],
+    [],
+    '2026-12-05',
+    at1200Dec5
+  );
+  const dec4Preserved = reconciledFromSummaryOnly.find((d) => d.dateKey === '2026-12-04')!;
+  const resolved = getHourlyBreakdownForSummary(dec4Preserved, [], '2026-12-05');
+  assert.equal(resolved[9].focusedSeconds, 3600);
+  assert.equal(resolved[10].focusedSeconds, 1800);
 });
