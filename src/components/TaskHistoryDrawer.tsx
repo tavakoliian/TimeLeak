@@ -234,11 +234,20 @@ export const TaskHistoryDrawer = memo(function TaskHistoryDrawer({
                     </div>
                   )}
 
-                  {/* Horizontal Separator Line Separating This Day From the Next Day */}
+                  {/* Horizontal Colored Separator Separating This Day From the Next Day */}
                   <div
                     data-testid={`history-day-divider-${group.dateKey}`}
-                    className="my-5 border-b border-slate-200 dark:border-slate-800"
-                  />
+                    aria-hidden="true"
+                    className="my-6 flex items-center gap-2.5"
+                  >
+                    <div className="h-[2px] flex-1 rounded-full bg-gradient-to-l from-blue-200/30 via-blue-500/80 to-indigo-500/95 dark:from-slate-700/45 dark:via-blue-400/80 dark:to-indigo-400/95" />
+                    <span className="flex items-center gap-1 shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500/85 dark:bg-indigo-400/90" />
+                      <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] bg-gradient-to-br from-blue-500 to-indigo-500 dark:from-blue-400 dark:to-indigo-400 shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500/85 dark:bg-indigo-400/90" />
+                    </span>
+                    <div className="h-[2px] flex-1 rounded-full bg-gradient-to-r from-blue-200/30 via-blue-500/80 to-indigo-500/95 dark:from-slate-700/45 dark:via-blue-400/80 dark:to-indigo-400/95" />
+                  </div>
                 </section>
               ))}
             </div>
