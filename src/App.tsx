@@ -48,6 +48,7 @@ import { EntityFormModal } from './components/EntityFormModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { BoardNotesModal } from './components/BoardNotesModal';
 import { ActiveTimerState, ManualRangeParams, TimerPage } from './components/TimerPage';
+import { TaskHistoryDrawer } from './components/TaskHistoryDrawer';
 
 const THEME_STORAGE_KEY = 'nema_theme_v1';
 
@@ -178,6 +179,7 @@ export default function App() {
 
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [isTimerOpen, setIsTimerOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   const [timerState, setTimerState] = useState<ActiveTimerState>(() =>
     loadActiveTimerState(INITIAL_TIMER_STATE)
@@ -757,6 +759,8 @@ export default function App() {
 
   const handleCloseTimer = useCallback(() => setIsTimerOpen(false), []);
   const handleOpenTimer = useCallback(() => setIsTimerOpen(true), []);
+  const handleOpenHistory = useCallback(() => setIsHistoryOpen(true), []);
+  const handleCloseHistory = useCallback(() => setIsHistoryOpen(false), []);
 
   // Category handlers
   const handleSubmitCategory = useCallback(
@@ -1050,6 +1054,7 @@ export default function App() {
           onDeleteCategory={handleDeleteCategory}
           onReorderCategories={handleReorderCategories}
           onOpenTimer={handleOpenTimer}
+          onOpenHistory={handleOpenHistory}
         />
       )}
 
@@ -1085,6 +1090,14 @@ export default function App() {
         onAddNote={handleAddNote}
         onUpdateNote={handleUpdateNote}
         onDeleteNote={handleDeleteNote}
+      />
+
+      {/* Right-Side Task History Drawer */}
+      <TaskHistoryDrawer
+        isOpen={isHistoryOpen}
+        workspace={workspace}
+        onClose={handleCloseHistory}
+        onToggleTask={handleToggleTask}
       />
 
       {/* Confirm Delete Modal */}

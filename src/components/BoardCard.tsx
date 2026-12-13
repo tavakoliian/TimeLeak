@@ -18,6 +18,7 @@ import {
   toPersianDigits,
 } from '../utils/boardLogic';
 import { ProjectIconBadge } from './ProjectIconBadge';
+import { PersianDatePicker } from './PersianDatePicker';
 
 interface BoardCardProps {
   board: Board;
@@ -85,6 +86,7 @@ export const BoardCard = memo(function BoardCard({
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('normal');
+  const [newTaskDue, setNewTaskDue] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
 
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
@@ -116,13 +118,14 @@ export const BoardCard = memo(function BoardCard({
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const err = onAddTask(board.id, newTaskTitle, newTaskPriority);
+    const err = onAddTask(board.id, newTaskTitle, newTaskPriority, newTaskDue);
     if (err) {
       setAddError(err);
       return;
     }
     setNewTaskTitle('');
     setNewTaskPriority('normal');
+    setNewTaskDue('');
     setAddError(null);
     setTaskView('pending');
   };
@@ -162,14 +165,14 @@ export const BoardCard = memo(function BoardCard({
             : 'border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-[0_4px_14px_rgba(15,23,42,0.06)] dark:hover:shadow-[0_4px_14px_rgba(0,0,0,0.35)]'
       }`}
     >
-      {/* Card Header: Right = Icon + Name + Red/Green Counts | Middle = Note | Left = Menu */}
+      {/* Card Header: Full Title + Counts on right, Note + Menu on left (never truncates title) */}
       <div
-        className={`px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-white dark:bg-slate-900 ${
+        className={`px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-white dark:bg-slate-900 ${
           canReorder ? 'cursor-grab active:cursor-grabbing' : ''
         }`}
       >
-        {/* Right Zone: Icon + Name + Counts */}
-        <div className="flex items-center gap-1.5 min-w-0 justify-start">
+        {/* Right Zone: Grip + Icon + Full Board Title + Counts */}
+        <div className="flex-1 flex flex-wrap items-center gap-2 min-w-0">
           {canReorder && (
             <span
               className="text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 transition-colors shrink-0 touch-none"
@@ -180,12 +183,15 @@ export const BoardCard = memo(function BoardCard({
             </span>
           )}
           <ProjectIconBadge color={board.color} icon={board.icon} size="sm" />
-          <h2 className="text-[14px] font-bold text-slate-800 dark:text-slate-100 truncate" title={board.name}>
+          <h2
+            data-testid={`board-title-${board.id}`}
+            className="text-[14px] font-bold text-slate-800 dark:text-slate-100 leading-snug break-words"
+          >
             {board.name}
           </h2>
 
           {/* Task Counts: Uncompleted (Red, Right) & Completed (Green, Left) */}
-          <div className="flex items-center gap-1 shrink-0 tabular-nums">
+          <div className="flex items-center gap-1 shrink-0 tabular-nums ms-1">
             <button
               type="button"
               onClick={() => setTaskView('pending')}
@@ -221,83 +227,84 @@ export const BoardCard = memo(function BoardCard({
           </div>
         </div>
 
-        {/* Middle Zone: Note button centered in the board header */}
-        <button
-          type="button"
-          onClick={() => onOpenNotes(board)}
-          aria-label={`یادداشت برد ${board.name}`}
-          title="یادداشت‌های این برد"
-          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors shrink-0 ${
-            board.notes.length > 0
-              ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/60'
-              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700'
-          }`}
-        >
-          <StickyNote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>یادداشت</span>
-          {board.notes.length > 0 && (
-            <span className="font-bold tabular-nums">
-              ({toPersianDigits(board.notes.length)})
-            </span>
-          )}
-        </button>
-
-        {/* Left Zone: Board options menu (Sort / Edit / Delete) */}
-        <div className="flex items-center justify-end relative" ref={menuRef}>
+        {/* Left Zone: Note Button + Board Options Menu */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label={`گزینه‌های برد ${board.name}`}
-            aria-expanded={menuOpen}
-            title="گزینه‌های برد"
-            className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            onClick={() => onOpenNotes(board)}
+            aria-label={`یادداشت برد ${board.name}`}
+            title="یادداشت‌های این برد"
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors shrink-0 ${
+              board.notes.length > 0
+                ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/60'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700'
+            }`}
           >
-            <MoreHorizontal className="w-3.5 h-3.5" />
+            <StickyNote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>یادداشت</span>
+            {board.notes.length > 0 && (
+              <span className="font-bold tabular-nums">
+                ({toPersianDigits(board.notes.length)})
+              </span>
+            )}
           </button>
 
-          {menuOpen && (
-            <div
-              role="menu"
-              className="absolute left-0 top-full mt-1 z-20 w-40 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg py-1 text-xs"
+          <div className="flex items-center justify-end relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label={`گزینه‌های برد ${board.name}`}
+              aria-expanded={menuOpen}
+              title="گزینه‌های برد"
+              className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onSortTasks(board.id);
-                  setMenuOpen(false);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              <MoreHorizontal className="w-3.5 h-3.5" />
+            </button>
+
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute left-0 top-full mt-1 z-20 w-40 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg py-1 text-xs"
               >
-                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-                <span>مرتب‌سازی کارها</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onEditBoard(board);
-                  setMenuOpen(false);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-              >
-                <Pencil className="w-3.5 h-3.5 text-slate-400" />
-                <span>ویرایش برد</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onDeleteBoard(board);
-                  setMenuOpen(false);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>حذف برد</span>
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onSortTasks(board.id);
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                  <span>مرتب‌سازی کارها</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onEditBoard(board);
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                  <span>ویرایش برد</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onDeleteBoard(board);
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>حذف برد</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -358,13 +365,11 @@ export const BoardCard = memo(function BoardCard({
                           ))}
                         </div>
 
-                        <input
-                          type="text"
+                        <PersianDatePicker
                           value={editDue}
-                          onChange={(e) => setEditDue(e.target.value)}
-                          placeholder="تاریخ (مثلاً فردا)"
-                          aria-label="برچسب زمان"
-                          className="w-24 px-2 py-0.5 text-[11px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none"
+                          onChange={setEditDue}
+                          testId={`edit-task-date-btn-${task.id}`}
+                          compact
                         />
                       </div>
 
@@ -432,19 +437,20 @@ export const BoardCard = memo(function BoardCard({
                             : 'text-slate-700 dark:text-slate-200'
                         }`}
                       >
-                        {task.title}
+                        <span>{task.title}</span>
+                        {task.dueLabel && (
+                          <span
+                            data-testid={`task-due-label-${task.id}`}
+                            className={`inline-block ms-2.5 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap tabular-nums border ${
+                              task.completed
+                                ? 'bg-rose-50/70 dark:bg-rose-950/40 text-rose-400 dark:text-rose-400/80 border-rose-200/70 dark:border-rose-800/50'
+                                : 'bg-rose-100 dark:bg-rose-950/85 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700/80'
+                            }`}
+                          >
+                            {task.dueLabel}
+                          </span>
+                        )}
                       </p>
-                      {task.dueLabel && (
-                        <span
-                          className={`inline-block mt-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-md ${
-                            task.priority === 'high' && !task.completed
-                              ? 'bg-rose-600 text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                          }`}
-                        >
-                          {task.dueLabel}
-                        </span>
-                      )}
                     </div>
                   </div>
 
@@ -491,6 +497,7 @@ export const BoardCard = memo(function BoardCard({
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
                   setIsAddingTask(false);
+                  setNewTaskDue('');
                   setAddError(null);
                 }
               }}
@@ -505,7 +512,7 @@ export const BoardCard = memo(function BoardCard({
               </p>
             )}
 
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1">
                 {(['normal', 'medium', 'high'] as TaskPriority[]).map((prio) => (
                   <button
@@ -523,12 +530,13 @@ export const BoardCard = memo(function BoardCard({
                 ))}
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     setIsAddingTask(false);
                     setNewTaskTitle('');
+                    setNewTaskDue('');
                     setAddError(null);
                   }}
                   aria-label="لغو افزودن کار"
@@ -536,6 +544,11 @@ export const BoardCard = memo(function BoardCard({
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
+                <PersianDatePicker
+                  value={newTaskDue}
+                  onChange={setNewTaskDue}
+                  testId={`add-task-date-btn-${board.id}`}
+                />
                 <button
                   type="submit"
                   className="px-3 py-1 text-[11px] font-semibold text-white bg-[#131B2E] dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 rounded-lg transition-colors"
