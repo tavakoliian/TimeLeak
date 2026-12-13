@@ -64,7 +64,7 @@ export const TaskHistoryDrawer = memo(function TaskHistoryDrawer({
       <div
         onClick={onClose}
         aria-hidden="true"
-        className={`fixed inset-0 bg-slate-900/45 dark:bg-black/65 backdrop-blur-[2px] transition-opacity duration-200 ${
+        className={`fixed inset-0 bg-slate-900/50 dark:bg-black/70 transition-opacity duration-200 ${
           entered ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -176,9 +176,19 @@ export const TaskHistoryDrawer = memo(function TaskHistoryDrawer({
                               <span className="w-2 h-2 rounded-full bg-emerald-500" />
                             </button>
                             <div className="min-w-0 flex-1">
-                              <p className="text-[13px] leading-relaxed text-slate-500 dark:text-slate-400 line-through break-words">
-                                {entry.task.title}
-                              </p>
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400 line-through break-words">
+                                  {entry.task.title}
+                                </p>
+                                {entry.categoryName && (
+                                  <span
+                                    data-testid={`history-task-category-${entry.task.id}`}
+                                    className="shrink-0 mt-0.5 me-2 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap border bg-purple-100 dark:bg-purple-950/85 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700/80"
+                                  >
+                                    {entry.categoryName}
+                                  </span>
+                                )}
+                              </div>
                               <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 break-words">
                                 {entry.boardName}
                               </span>
@@ -221,9 +231,19 @@ export const TaskHistoryDrawer = memo(function TaskHistoryDrawer({
                               }`}
                             />
                             <div className="min-w-0 flex-1">
-                              <p className="text-[13px] leading-relaxed text-slate-800 dark:text-slate-100 break-words">
-                                {entry.task.title}
-                              </p>
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-slate-800 dark:text-slate-100 break-words">
+                                  {entry.task.title}
+                                </p>
+                                {entry.categoryName && (
+                                  <span
+                                    data-testid={`history-task-category-${entry.task.id}`}
+                                    className="shrink-0 mt-0.5 me-2 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap border bg-rose-100 dark:bg-rose-950/85 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700/80"
+                                  >
+                                    {entry.categoryName}
+                                  </span>
+                                )}
+                              </div>
                               <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 break-words">
                                 {entry.boardName}
                               </span>

@@ -19,10 +19,16 @@ export interface UseDragReorderOptions {
   disabled?: boolean;
 }
 
-function positionGhostElement(el: HTMLDivElement | null, x: number, y: number) {
+function positionGhostElement(
+  el: HTMLDivElement | null,
+  x: number,
+  y: number,
+  viewportW: number,
+  viewportH: number
+) {
   if (!el) return;
-  const maxX = typeof window !== 'undefined' ? window.innerWidth - 190 : x + 12;
-  const maxY = typeof window !== 'undefined' ? window.innerHeight - 48 : y + 12;
+  const maxX = viewportW - 190;
+  const maxY = viewportH - 48;
   const clampedX = Math.max(8, Math.min(maxX, x + 12));
   const clampedY = Math.max(8, Math.min(maxY, y + 12));
   el.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0)`;
@@ -41,6 +47,8 @@ export function useDragReorder({
   const candidateRef = useRef<DragCandidate | null>(null);
   const overIdRef = useRef<string | null>(null);
   const lastPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const viewportRef = useRef<{ w: number; h: number }>({ w: 1280, h: 800 });
+  const rafIdRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
   const onReorderRef = useRef(onReorder);
@@ -53,7 +61,9 @@ export function useDragReorder({
       positionGhostElement(
         ghostRef.current,
         lastPointerRef.current.x,
-        lastPointerRef.current.y
+        lastPointerRef.current.y,
+        viewportRef.current.w,
+        viewportRef.current.h
       );
     }
   }, [draggingId]);
@@ -61,6 +71,9 @@ export function useDragReorder({
   useEffect(() => {
     return () => {
       cleanupListenersRef.current?.();
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+      }
       if (suppressTimerRef.current !== null) {
         window.clearTimeout(suppressTimerRef.current);
       }
@@ -89,6 +102,9 @@ export function useDragReorder({
       const startX = e.clientX;
       const startY = e.clientY;
       lastPointerRef.current = { x: startX, y: startY };
+      if (typeof window !== 'undefined') {
+        viewportRef.current = { w: window.innerWidth, h: window.innerHeight };
+      }
       candidateRef.current = {
         id,
         label,
@@ -97,6 +113,30 @@ export function useDragReorder({
         started: false,
       };
       overIdRef.current = null;
+
+      const flushFrameUpdate = () => {
+        rafIdRef.current = null;
+        const candidate = candidateRef.current;
+        if (!candidate || !candidate.started) return;
+
+        const { x, y } = lastPointerRef.current;
+        positionGhostElement(
+          ghostRef.current,
+          x,
+          y,
+          viewportRef.current.w,
+          viewportRef.current.h
+        );
+
+        const hit = document.elementFromPoint(x, y);
+        const targetContainer = hit?.closest('[data-reorder-id]') as HTMLElement | null;
+        const nextOverId = targetContainer?.dataset.reorderId ?? null;
+
+        if (nextOverId !== overIdRef.current) {
+          overIdRef.current = nextOverId;
+          setOverId(nextOverId);
+        }
+      };
 
       const handlePointerMove = (moveEvent: PointerEvent) => {
         const candidate = candidateRef.current;
@@ -117,15 +157,8 @@ export function useDragReorder({
           setDraggingLabel(candidate.label);
         }
 
-        positionGhostElement(ghostRef.current, moveEvent.clientX, moveEvent.clientY);
-
-        const hit = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
-        const targetContainer = hit?.closest('[data-reorder-id]') as HTMLElement | null;
-        const nextOverId = targetContainer?.dataset.reorderId ?? null;
-
-        if (nextOverId !== overIdRef.current) {
-          overIdRef.current = nextOverId;
-          setOverId(nextOverId);
+        if (rafIdRef.current === null) {
+          rafIdRef.current = window.requestAnimationFrame(flushFrameUpdate);
         }
       };
 
@@ -164,11 +197,15 @@ export function useDragReorder({
         window.removeEventListener('pointermove', handlePointerMove);
         window.removeEventListener('pointerup', handlePointerUp);
         window.removeEventListener('pointercancel', handlePointerCancel);
+        if (rafIdRef.current !== null) {
+          window.cancelAnimationFrame(rafIdRef.current);
+          rafIdRef.current = null;
+        }
         cleanupListenersRef.current = null;
       };
 
       cleanupListenersRef.current = cleanup;
-      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointermove', handlePointerMove, { passive: true });
       window.addEventListener('pointerup', handlePointerUp);
       window.addEventListener('pointercancel', handlePointerCancel);
     },

@@ -451,7 +451,7 @@ const HourlyChartSection = memo(function HourlyChartSection({
                     {hasFocus && (
                       <div
                         data-testid={`hour-fill-${item.hour}`}
-                        className="w-full bg-emerald-600 dark:bg-emerald-500 group-hover:bg-emerald-500 dark:group-hover:bg-emerald-400 transition-all duration-300 rounded-t-xs"
+                        className="w-full bg-emerald-600 dark:bg-emerald-500 group-hover:bg-emerald-500 dark:group-hover:bg-emerald-400 transition-[height,background-color] duration-300 rounded-t-xs"
                         style={{ height: `${visualHeight}%` }}
                       />
                     )}
@@ -531,7 +531,7 @@ const DayInfoModal = memo(function DayInfoModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-black/75 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="day-info-modal-title"
@@ -645,7 +645,7 @@ const DayInfoModal = memo(function DayInfoModal({
                           {hasFocus && (
                             <div
                               data-testid={`info-hour-fill-${item.hour}`}
-                              className="w-full bg-emerald-600 dark:bg-emerald-500 group-hover:bg-emerald-500 dark:group-hover:bg-emerald-400 transition-all duration-200 rounded-t-xs"
+                              className="w-full bg-emerald-600 dark:bg-emerald-500 group-hover:bg-emerald-500 dark:group-hover:bg-emerald-400 transition-[height,background-color] duration-200 rounded-t-xs"
                               style={{ height: `${visualHeight}%` }}
                             />
                           )}
@@ -825,7 +825,7 @@ const CompareDaysModal = memo(function CompareDaysModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-black/75 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="compare-days-modal-title"
@@ -1028,7 +1028,7 @@ const CompareDaysModal = memo(function CompareDaysModal({
                           return (
                             <div
                               key={item.summary.dateKey}
-                              className={`flex-1 rounded-t-xs transition-all duration-200 ${
+                              className={`flex-1 rounded-t-xs transition-[height,background-color] duration-200 ${
                                 hasFocus ? color.bar : 'bg-transparent'
                               }`}
                               style={{ height: `${heightPct}%` }}
@@ -1399,20 +1399,25 @@ export const TimerPage = memo(function TimerPage({
     [sessions, selectedDateKey]
   );
 
+  const todaySessions = useMemo(
+    () => getSessionsIntersectingDay(sessions, todayKey),
+    [sessions, todayKey]
+  );
+
   // Overlay live today stats on persisted dailySummaries while respecting deleted/dismissed days
   const displayedDailySummaries = useMemo(() => {
     if (!dailySummaries.some((d) => d.dateKey === todayKey)) {
       return dailySummaries;
     }
     const liveToday = computeDailyFocusStats(
-      sessions,
+      todaySessions,
       todayKey,
       todayKey,
       nowMs,
       activeFocusedIntervals
     );
     return dailySummaries.map((d) => (d.dateKey === todayKey ? liveToday : d));
-  }, [dailySummaries, sessions, todayKey, nowMs, activeFocusedIntervals]);
+  }, [dailySummaries, todaySessions, todayKey, nowMs, activeFocusedIntervals]);
 
   // Periodically sync today's live elapsed unfocused/focused totals back to the persisted DB (every 30s + unmount)
   const latestSyncRef = useRef({
@@ -1613,9 +1618,14 @@ export const TimerPage = memo(function TimerPage({
     setIsCompareModalOpen(false);
   }, []);
 
-  // Keep infoDayKey / selectedCompareKeys synced if a day is deleted
+  const summaryDateKeysSig = useMemo(
+    () => dailySummaries.map((d) => d.dateKey).join('|'),
+    [dailySummaries]
+  );
+
+  // Keep infoDayKey / selectedCompareKeys synced only when the available day keys change
   useEffect(() => {
-    const available = new Set(displayedDailySummaries.map((d) => d.dateKey));
+    const available = new Set(summaryDateKeysSig ? summaryDateKeysSig.split('|') : []);
     if (infoDayKey && !available.has(infoDayKey)) {
       setInfoDayKey(null);
     }
@@ -1623,7 +1633,7 @@ export const TimerPage = memo(function TimerPage({
       const filtered = prev.filter((k) => available.has(k));
       return filtered.length === prev.length ? prev : filtered;
     });
-  }, [displayedDailySummaries, infoDayKey]);
+  }, [summaryDateKeysSig, infoDayKey]);
 
   const infoDayData = useMemo(() => {
     if (!infoDayKey) return null;
@@ -1787,7 +1797,7 @@ export const TimerPage = memo(function TimerPage({
           {/* Progress Bar */}
           <div className="w-full max-w-lg h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-5">
             <div
-              className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-300"
+              className="h-full bg-emerald-600 dark:bg-emerald-500 transition-[width] duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>

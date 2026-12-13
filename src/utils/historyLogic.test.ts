@@ -67,10 +67,12 @@ test('buildTaskHistoryByDay groups tasks by local creation day descending and pu
     groups[0].completedTasks.map((e) => e.task.id),
     ['t2']
   );
+  assert.equal(groups[0].completedTasks[0].categoryName, 'Ai');
   assert.deepEqual(
     groups[0].pendingTasks.map((e) => e.task.id),
     ['t1']
   );
+  assert.equal(groups[0].pendingTasks[0].categoryName, 'Ai');
 
   assert.equal(groups[1].dateKey, '2026-12-12');
   assert.equal(groups[1].dateLabel, '۲۱ آذر ۱۴۰۵');

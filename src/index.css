@@ -47,3 +47,28 @@ html.dark .board-scroll::-webkit-scrollbar-thumb {
 html.dark .board-scroll::-webkit-scrollbar-thumb:hover {
   background-color: #475569;
 }
+
+/* Compositor-only (opacity-only) beacon ring around the History button */
+@keyframes history-beacon-blink {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  35%,
+  65% {
+    opacity: 1;
+  }
+}
+
+.history-beacon-ring {
+  animation: history-beacon-blink 2.2s ease-in-out infinite;
+  will-change: opacity;
+  contain: layout style;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-beacon-ring {
+    animation: none;
+    opacity: 0.75;
+  }
+}

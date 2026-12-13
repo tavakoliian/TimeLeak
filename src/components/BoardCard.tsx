@@ -157,7 +157,7 @@ export const BoardCard = memo(function BoardCard({
         onCardPointerDown ? (e) => onCardPointerDown(board.id, board.name, e) : undefined
       }
       onClickCapture={onCardClickCapture}
-      className={`bg-white dark:bg-slate-900 rounded-2xl flex flex-col overflow-hidden transition-all ${
+      className={`bg-white dark:bg-slate-900 rounded-2xl flex flex-col overflow-hidden transition-[transform,opacity,box-shadow,border-color] ${
         isDragging
           ? 'opacity-50 scale-[0.985] border border-dashed border-slate-400 dark:border-slate-500 shadow-none'
           : isDropTarget
@@ -199,7 +199,7 @@ export const BoardCard = memo(function BoardCard({
               title={`نمایش کارهای انجام نشده (${toPersianDigits(counts.pending)})`}
               aria-label={`نمایش کارهای انجام نشده ${board.name} (${toPersianDigits(counts.pending)})`}
               aria-pressed={taskView === 'pending'}
-              className={`inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
+              className={`inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
                 taskView === 'pending'
                   ? 'bg-rose-100 dark:bg-rose-950/90 text-rose-700 dark:text-rose-200 border border-rose-300 dark:border-rose-700 ring-1 ring-rose-300/60 dark:ring-rose-700/60'
                   : 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60 hover:bg-rose-100/80 dark:hover:bg-rose-900/60'
@@ -215,7 +215,7 @@ export const BoardCard = memo(function BoardCard({
               title={`نمایش کارهای انجام شده (${toPersianDigits(counts.completed)})`}
               aria-label={`نمایش کارهای انجام شده ${board.name} (${toPersianDigits(counts.completed)})`}
               aria-pressed={taskView === 'completed'}
-              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
+              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
                 taskView === 'completed'
                   ? 'bg-emerald-100 dark:bg-emerald-950/90 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 ring-1 ring-emerald-300/60 dark:ring-emerald-700/60'
                   : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60'

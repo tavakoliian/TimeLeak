@@ -121,8 +121,13 @@ export const CategoriesHome = memo(function CategoriesHome({
               type="button"
               data-testid="open-history-btn"
               onClick={onOpenHistory}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700"
+              className="relative inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700"
             >
+              <span
+                aria-hidden="true"
+                data-testid="history-beacon-ring"
+                className="history-beacon-ring pointer-events-none absolute -inset-[2px] rounded-[14px] border-2 border-amber-500 dark:border-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.55)] dark:shadow-[0_0_10px_rgba(251,191,36,0.6)]"
+              />
               <History className="w-4 h-4" aria-hidden="true" />
               <span>تاریخچه</span>
             </button>
@@ -218,7 +223,7 @@ export const CategoriesHome = memo(function CategoriesHome({
                   key={category.id}
                   data-testid={`category-card-${category.id}`}
                   {...getItemProps(category.id, category.name)}
-                  className={`group bg-white dark:bg-slate-900 rounded-2xl transition-all flex flex-col justify-between overflow-hidden ${
+                  className={`group bg-white dark:bg-slate-900 rounded-2xl transition-[transform,opacity,box-shadow,border-color] flex flex-col justify-between overflow-hidden ${
                     canReorder ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
                     isDragging

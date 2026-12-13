@@ -11,8 +11,14 @@ import {
 } from '../types/board';
 
 const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+const PERSIAN_INT_CACHE: string[] = Array.from({ length: 121 }, (_, n) =>
+  String(n).replace(/\d/g, (digit) => PERSIAN_DIGITS[Number(digit)] ?? digit)
+);
 
 export function toPersianDigits(value: number | string): string {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 120) {
+    return PERSIAN_INT_CACHE[value];
+  }
   return String(value).replace(/\d/g, (digit) => PERSIAN_DIGITS[Number(digit)] ?? digit);
 }
 

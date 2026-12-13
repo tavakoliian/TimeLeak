@@ -195,8 +195,7 @@ export function saveActiveTimerState(state: ActiveTimerState): void {
   }
 }
 
-async function putJson(endpoint: string, payload: unknown): Promise<void> {
-  const body = JSON.stringify(payload);
+async function putSerializedJson(endpoint: string, body: string): Promise<void> {
   await fetch(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -205,24 +204,40 @@ async function putJson(endpoint: string, payload: unknown): Promise<void> {
   });
 }
 
+async function putJson(endpoint: string, payload: unknown): Promise<void> {
+  await putSerializedJson(endpoint, JSON.stringify(payload));
+}
+
+function writeStorageRaw(key: string, serialized: string): void {
+  try {
+    window.localStorage.setItem(key, serialized);
+  } catch {
+    // Ignore quota errors gracefully
+  }
+}
+
 export function persistWorkspaceToServer(state: WorkspaceState): void {
-  saveWorkspaceState(state);
-  putJson('/api/workspace', state).catch(() => {});
+  const serialized = JSON.stringify(state);
+  writeStorageRaw(STORAGE_KEY, serialized);
+  putSerializedJson('/api/workspace', serialized).catch(() => {});
 }
 
 export function persistFocusSessionsToServer(sessions: FocusSession[]): void {
-  saveFocusSessions(sessions);
-  putJson('/api/focus-sessions', sessions).catch(() => {});
+  const serialized = JSON.stringify(sessions);
+  writeStorageRaw(FOCUS_STORAGE_KEY, serialized);
+  putSerializedJson('/api/focus-sessions', serialized).catch(() => {});
 }
 
 export function persistDailySummariesToServer(summaries: DailyFocusSummary[]): void {
-  saveDailySummaries(summaries);
-  putJson('/api/daily-summaries', summaries).catch(() => {});
+  const serialized = JSON.stringify(summaries);
+  writeStorageRaw(DAILY_SUMMARIES_STORAGE_KEY, serialized);
+  putSerializedJson('/api/daily-summaries', serialized).catch(() => {});
 }
 
 export function persistActiveTimerToServer(state: ActiveTimerState): void {
-  saveActiveTimerState(state);
-  putJson('/api/active-timer', state).catch(() => {});
+  const serialized = JSON.stringify(state);
+  writeStorageRaw(ACTIVE_TIMER_STORAGE_KEY, serialized);
+  putSerializedJson('/api/active-timer', serialized).catch(() => {});
 }
 
 export async function fetchDatabaseSnapshot(fallbackTimer: ActiveTimerState): Promise<{

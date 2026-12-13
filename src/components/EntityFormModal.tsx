@@ -78,7 +78,7 @@ export function EntityFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/70 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="entity-modal-title"
